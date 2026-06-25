@@ -170,16 +170,16 @@ export const Login: React.FC = () => {
 
 
   return (
-    <div className="min-h-[90vh] flex items-center justify-center bg-[#130106] py-12 px-4 sm:px-6 lg:px-8 animate-fade-in relative overflow-hidden font-sans">
+    <div className="min-h-[90vh] flex items-center justify-center bg-gradient-to-br from-[#2D0B14] via-[#1A0308] to-[#3D0311] py-12 px-4 sm:px-6 lg:px-8 animate-fade-in relative overflow-hidden font-sans">
       
       {/* Premium Glassmorphism glowing background spots */}
       <div className="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none">
-        <div className="absolute -top-40 -right-40 w-[600px] h-[600px] rounded-full bg-gradient-to-br from-gold/20 via-gold/5 to-transparent blur-3xl pointer-events-none opacity-80"></div>
-        <div className="absolute -bottom-40 -left-40 w-[600px] h-[600px] rounded-full bg-gradient-to-br from-maroon/30 via-maroon/10 to-transparent blur-3xl pointer-events-none opacity-80"></div>
-        <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] rounded-full bg-gold/[0.03] blur-3xl pointer-events-none"></div>
+        <div className="absolute -top-40 -right-40 w-[600px] h-[600px] rounded-full bg-gradient-to-br from-[#D4AF37]/30 via-[#D4AF37]/10 to-transparent blur-3xl pointer-events-none opacity-80"></div>
+        <div className="absolute -bottom-40 -left-40 w-[600px] h-[600px] rounded-full bg-gradient-to-br from-[#C9943A]/40 via-[#8A1A31]/20 to-transparent blur-3xl pointer-events-none opacity-80"></div>
+        <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] rounded-full bg-[#D4AF37]/[0.05] blur-3xl pointer-events-none"></div>
       </div>
 
-      <div className="max-w-md w-full space-y-8 bg-[#25050F]/50 backdrop-blur-2xl p-8 sm:p-10 border border-gold/30 shadow-[0_30px_70px_rgba(0,0,0,0.8)] relative z-10 rounded-3xl overflow-hidden transition-all duration-500 hover:border-gold/50">
+      <div className="max-w-md w-full space-y-8 bg-white/5 backdrop-blur-3xl p-8 sm:p-10 border border-white/10 shadow-[0_30px_70px_rgba(0,0,0,0.5)] relative z-10 rounded-3xl overflow-hidden transition-all duration-500 hover:border-white/20">
         
         {/* Top velvet-gold decorative line */}
         <div className="absolute top-0 inset-x-0 h-[3px] bg-gradient-to-r from-maroon via-gold to-maroon"></div>

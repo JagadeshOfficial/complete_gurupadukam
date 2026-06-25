@@ -1173,7 +1173,6 @@ const INITIAL_PUROHITS: Purohit[] = [];
               <div className="pt-3 border-t border-gold/15 flex items-center justify-between flex-wrap gap-2 text-[10px] text-maroon font-cinzel">
                 <span className="font-bold tracking-wider uppercase">Acharya Badges:</span>
                 <div className="flex flex-wrap gap-x-4 gap-y-1">
-                  <span className="flex items-center gap-1">🥉 Bronze (10+ Poojas)</span>
                   <span className="flex items-center gap-1">🥈 Silver (50+ Poojas)</span>
                   <span className="flex items-center gap-1">🥇 Gold (100+ Poojas)</span>
                 </div>
@@ -1456,9 +1455,9 @@ const INITIAL_PUROHITS: Purohit[] = [];
                       {/* Cards Grid */}
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         {group.list.slice(0, visibleCount).map(p => (
-                          <div key={p.id} className="bg-[#FAF8F5] border border-gold/30 rounded-2xl p-5 shadow-lg hover:shadow-2xl transition-all duration-300 flex flex-col sm:flex-row gap-4 items-center sm:items-start relative overflow-hidden text-center sm:text-left">
+                          <div key={p.id} className="bg-white/90 backdrop-blur-md border border-gold/10 rounded-2xl p-5 shadow-[0_4px_20px_rgba(0,0,0,0.05)] hover:shadow-[0_8px_30px_rgba(201,148,58,0.15)] transition-all duration-300 flex flex-col sm:flex-row gap-4 items-center sm:items-start relative overflow-hidden text-center sm:text-left">
                             {/* Subtle top decoration */}
-                            <div className="absolute top-0 right-0 w-24 h-1 border-t border-gold/30"></div>
+                            <div className="absolute top-0 right-0 w-24 h-1 bg-gradient-to-l from-gold/30 to-transparent"></div>
                             
                             <div className="relative flex-shrink-0 mx-auto sm:mx-0">
                               <div className="w-24 h-24 rounded-full overflow-hidden border-2 border-gold/40 bg-maroon flex items-center justify-center text-gold-pale shadow-inner">
@@ -1469,18 +1468,16 @@ const INITIAL_PUROHITS: Purohit[] = [];
                                 )}
                               </div>
                               {/* Verified Tiered Seal Overlay */}
-                              {p.bookings_count >= 10 && (
+                              {p.bookings_count >= 50 && (
                                 <div 
                                   title={`Gurupadukam Verified - Completed ${p.bookings_count} Poojas`}
                                   className={`absolute -bottom-1 -right-1 w-8 h-8 rounded-full bg-gradient-to-br border shadow flex items-center justify-center text-xs text-white select-none z-10 font-bold border-[#C9943A] ${
                                     p.bookings_count >= 100 
                                       ? 'from-[#D4AF37] to-[#AA7C11] text-yellow-100' 
-                                      : p.bookings_count >= 50 
-                                      ? 'from-[#C0C0C0] to-[#808080] text-gray-100' 
-                                      : 'from-[#CD7F32] to-[#996515] text-amber-100'
+                                      : 'from-[#C0C0C0] to-[#808080] text-gray-100'
                                   }`}
                                 >
-                                  {p.bookings_count >= 100 ? '🥇' : p.bookings_count >= 50 ? '🥈' : '🥉'}
+                                  {p.bookings_count >= 100 ? '🥇' : '🥈'}
                                 </div>
                               )}
                             </div>
@@ -1499,7 +1496,7 @@ const INITIAL_PUROHITS: Purohit[] = [];
                                 <span className="flex items-center gap-1"><MapPin size={11} className="text-gold" /> {p.location} Hub</span>
                                 <span className="flex items-center gap-1">
                                   <Award size={11} className="text-gold" /> 
-                                  {p.bookings_count} Bookings{p.bookings_count >= 100 ? ' (Gold Badge 🥇)' : p.bookings_count >= 50 ? ' (Silver Badge 🥈)' : p.bookings_count >= 10 ? ' (Bronze Badge 🥉)' : ''}
+                                  {p.bookings_count} Bookings{p.bookings_count >= 100 ? ' (Gold Badge 🥇)' : p.bookings_count >= 50 ? ' (Silver Badge 🥈)' : ''}
                                 </span>
                               </div>
 

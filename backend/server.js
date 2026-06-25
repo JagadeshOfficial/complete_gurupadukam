@@ -43,7 +43,7 @@ let cachePurohits = null;
 let cachePurohitsTime = 0;
 let cacheClasses = null;
 let cacheClassesTime = 0;
-const CACHE_TTL = 5000; // 5 seconds
+const CACHE_TTL = 60000; // 60 seconds (1 minute) for production scale
 
 export function invalidatePurohitsCache() {
   cachePurohits = null;

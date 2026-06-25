@@ -1016,9 +1016,9 @@ const INITIAL_CLASSES: ClassItem[] = [
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {getInstructorsList().slice(0, visibleCount).map(p => (
-              <div key={p.id} className="bg-[#FAF8F5] border border-gold/30 rounded-2xl p-5 shadow-lg hover:shadow-2xl transition-all duration-300 flex flex-col sm:flex-row gap-4 items-center sm:items-start relative overflow-hidden text-center sm:text-left">
+              <div key={p.id} className="bg-white/90 backdrop-blur-md border border-gold/10 rounded-2xl p-5 shadow-[0_4px_20px_rgba(0,0,0,0.05)] hover:shadow-[0_8px_30px_rgba(201,148,58,0.15)] transition-all duration-300 flex flex-col sm:flex-row gap-4 items-center sm:items-start relative overflow-hidden text-center sm:text-left">
                 {/* Subtle top decoration */}
-                <div className="absolute top-0 right-0 w-24 h-1 border-t border-gold/30"></div>
+                <div className="absolute top-0 right-0 w-24 h-1 bg-gradient-to-l from-gold/30 to-transparent"></div>
                 
                 <div className="w-24 h-24 rounded-full overflow-hidden border-2 border-gold/40 flex-shrink-0 bg-maroon flex items-center justify-center text-gold-pale shadow-inner mx-auto sm:mx-0">
                   {p.image ? (

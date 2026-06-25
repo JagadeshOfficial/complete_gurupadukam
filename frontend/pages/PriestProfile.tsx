@@ -429,9 +429,7 @@ export const PriestProfile: React.FC = () => {
       badgeColor = 'from-[#C0C0C0] to-[#808080] border-[#E6E6E6] text-gray-100'; // Silver
       emoji = '🥈';
     } else {
-      tier = 'Bronze Badge';
-      badgeColor = 'from-[#CD7F32] to-[#996515] border-[#E1C699] text-amber-100'; // Bronze
-      emoji = '🥉';
+      return null;
     }
 
     return (
@@ -763,7 +761,7 @@ export const PriestProfile: React.FC = () => {
                   <span className="flex items-center gap-1.5"><MapPin size={14} className="text-gold" /> {priest.location} Hub</span>
                   <span className="flex items-center gap-1.5">
                     <Award size={14} className="text-gold" /> 
-                    {priest.bookings_count} Rituals Completed{priest.bookings_count >= 100 ? ' (Gold Badge 🥇)' : priest.bookings_count >= 50 ? ' (Silver Badge 🥈)' : priest.bookings_count >= 10 ? ' (Bronze Badge 🥉)' : ''}
+                    {priest.bookings_count} Rituals Completed{priest.bookings_count >= 100 ? ' (Gold Badge 🥇)' : priest.bookings_count >= 50 ? ' (Silver Badge 🥈)' : ''}
                   </span>
                   {isInstructor && (
                     <span className="flex items-center gap-1.5">
