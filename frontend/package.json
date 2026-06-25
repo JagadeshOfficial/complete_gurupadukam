@@ -1,0 +1,26 @@
+{
+  "name": "guru-padukam-frontend",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "firebase": "^12.14.0",
+    "framer-motion": "^12.40.0",
+    "lucide-react": "latest",
+    "react": "^19.2.7",
+    "react-dom": "^19.2.7",
+    "react-router-dom": "latest",
+    "recharts": "latest"
+  },
+  "devDependencies": {
+    "@types/node": "latest",
+    "@vitejs/plugin-react": "latest",
+    "typescript": "latest",
+    "vite": "latest"
+  }
+}

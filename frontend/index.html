@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <script>
+    (function() {
+      var path = window.location.pathname;
+      var search = window.location.search;
+      var hash = window.location.hash;
+      if (path && path !== '/' && path !== '/index.html' && !hash) {
+        window.location.replace(window.location.origin + '/#' + path + search);
+      }
+    })();
+  </script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="no-referrer" />
+  <title>Gurupadukam - Pure Vedic Sourcing & Sacred Puja Materials</title>
+  
+  <!-- SEO & Search Engine Verification Tags -->
+  <meta name="google-site-verification" content="GSC_VERIFICATION_KEY_PLACEHOLDER" />
+  <meta name="msvalidate.01" content="BING_VERIFICATION_KEY_PLACEHOLDER" />
+  
+  <!-- Open Graph / Facebook Meta Tags -->
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Gurupadukam - Pure Vedic Sourcing & Sacred Puja Materials" />
+  <meta property="og:description" content="Discover absolute ritual purity. Sourcing from traditional organic farms for kumkum, pasupu, sandhanam, and offering vetted Purohit Acharya and Parinayam matrimonials." />
+  <meta property="og:image" content="https://www.gurupadukam.com/gurupadukam_logo.png" />
+  <meta property="og:url" content="https://www.gurupadukam.com/" />
+  <meta property="og:site_name" content="Gurupadukam" />
+
+  <!-- Twitter Meta Tags -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Gurupadukam - Pure Vedic Sourcing & Sacred Puja Materials" />
+  <meta name="twitter:description" content="Discover absolute ritual purity. Sourcing from traditional organic farms for kumkum, pasupu, sandhanam, and offering vetted Purohit Acharya and Parinayam matrimonials." />
+  <meta name="twitter:image" content="https://www.gurupadukam.com/gurupadukam_logo.png" />
+  
+  <!-- Google Analytics (gtag.js) -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-GA_TRACKING_ID_PLACEHOLDER"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', 'G-GA_TRACKING_ID_PLACEHOLDER');
+  </script>
+  
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700;900&family=Cinzel:wght@400;500;600;700&family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500;1,600&family=Noto+Serif+Telugu:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            maroon: { DEFAULT: '#5C0A20', dk: '#380311', md: '#7D1A30' },
+            gold: { DEFAULT: '#C9943A', lt: '#E8C27A', pale: '#F5DFA0' },
+            cream: '#FDF6E3',
+            ivory: '#FAF0D0',
+            brown: '#6B3A1F'
+          },
+          fontFamily: {
+            cinzel: ['Cinzel', 'serif'],
+            garamond: ['EB Garamond', 'serif'],
+            telugu: ['Noto Serif Telugu', 'serif'],
+            decorative: ['Cinzel Decorative', 'cursive']
+          },
+          animation: {
+            'stamp': 'stampIn 0.5s cubic-bezier(0.25, 1, 0.5, 1) forwards',
+            'fade-in': 'fadeIn 0.3s ease-out forwards',
+            'slide-up': 'slideUp 0.5s ease-out forwards',
+            'spin-slow': 'spin 25s linear infinite',
+            'visualizer-1': 'visualizer1 1.2s ease-in-out infinite',
+            'visualizer-2': 'visualizer2 1.0s ease-in-out infinite',
+            'visualizer-3': 'visualizer3 1.4s ease-in-out infinite',
+            'visualizer-4': 'visualizer4 1.1s ease-in-out infinite',
+            'visualizer-5': 'visualizer5 1.3s ease-in-out infinite',
+            'pulse-slow': 'pulseSlow 3s ease-in-out infinite',
+            'ken-burns': 'kenBurns 30s ease-in-out infinite alternate',
+          },
+          keyframes: {
+            stampIn: {
+              '0%': { transform: 'scale(3) rotate(-15deg)', opacity: '0' },
+              '50%': { transform: 'scale(0.9) rotate(5deg)', opacity: '1' },
+              '100%': { transform: 'scale(1) rotate(0deg)', opacity: '1' },
+            },
+            fadeIn: {
+              '0%': { opacity: '0' },
+              '100%': { opacity: '1' },
+            },
+            slideUp: {
+              '0%': { transform: 'translateY(20px)', opacity: '0' },
+              '100%': { transform: 'translateY(0)', opacity: '1' },
+            },
+            visualizer1: {
+              '0%, 100%': { height: '8px' },
+              '50%': { height: '18px' },
+            },
+            visualizer2: {
+              '0%, 100%': { height: '12px' },
+              '50%': { height: '24px' },
+            },
+            visualizer3: {
+              '0%, 100%': { height: '6px' },
+              '50%': { height: '20px' },
+            },
+            visualizer4: {
+              '0%, 100%': { height: '14px' },
+              '50%': { height: '26px' },
+            },
+            visualizer5: {
+              '0%, 100%': { height: '8px' },
+              '50%': { height: '16px' },
+            },
+            pulseSlow: {
+              '0%, 100%': { transform: 'scale(1)', opacity: '0.025' },
+              '50%': { transform: 'scale(1)', opacity: '0.035' },
+            },
+            kenBurns: {
+              '0%': { transform: 'scale(1)' },
+              '100%': { transform: 'scale(1.15)' },
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Bootstrap 5 CSS -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous" />
+  <!-- Bootstrap 5 JS -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
+  </head>
+<body class="bg-cream text-gray-900 font-garamond antialiased overflow-x-hidden">
+  <div id="root"></div>
+<script type="module" src="/index.js"></script></body>
+</html>
+
