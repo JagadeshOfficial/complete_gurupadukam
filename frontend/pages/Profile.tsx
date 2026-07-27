@@ -108,8 +108,8 @@ export const Profile: React.FC = () => {
     setAddressBook(updated);
   };
   
-  const initialPrefs = user?.communication_preferences 
-    ? (typeof user.communication_preferences === 'string' ? JSON.parse(user.communication_preferences) : user.communication_preferences)
+  const initialPrefs = (user as any)?.communication_preferences 
+    ? (typeof (user as any).communication_preferences === 'string' ? JSON.parse((user as any).communication_preferences) : (user as any).communication_preferences)
     : { sms: true, whatsapp: true, email: true };
   const [commPrefs, setCommPrefs] = useState<{sms: boolean, whatsapp: boolean, email: boolean}>(initialPrefs);
 
@@ -183,6 +183,38 @@ export const Profile: React.FC = () => {
     }
   }, [activeTab, token]);
 
+  const handleAgreeAndPayAdvance = async (bookingId: string, amount: number) => {
+    if (!token) return;
+    const confirmPay = window.confirm(`Agree to Acharya's proposed Dakshina and authorize secure checkout for the ₹${amount} advance payment?`);
+    if (!confirmPay) return;
+
+    try {
+      const res = await fetch(`/api/bookings/${bookingId}/agree-and-pay-advance`, {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      if (res.ok) {
+        alert("✨ Payment successful! Your Vedic booking has been fully confirmed. Invite credentials and item checklists have been dispatched.");
+        // Trigger a reload of the mybooks tab
+        if (activeTab === 'mybooks') {
+          // Temporarily toggle or trigger refetch
+          const res1 = await fetch('/api/purohits/bookings/my', {
+            headers: { 'Authorization': `Bearer ${token}` }
+          });
+          if (res1.ok) {
+            const data1 = await res1.json();
+            setPriestBookings(data1);
+          }
+        }
+      } else {
+        const data = await res.json();
+        alert(`Error: ${data.message || 'Payment failed.'}`);
+      }
+    } catch (e) {
+      alert("Network connection error.");
+    }
+  };
+
 
   const handleApplyPurohit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -220,7 +252,7 @@ export const Profile: React.FC = () => {
           gov_id_number: govIdNumber,
           gov_id_image: govIdImage,
           phone,
-          email: user.email,
+          email: user?.email || '',
           transactionId
         })
       });
@@ -259,7 +291,7 @@ export const Profile: React.FC = () => {
       (position) => {
         const { latitude, longitude } = position.coords;
         const mapsLink = `https://www.google.com/maps?q=${latitude},${longitude}`;
-        setAddress(prev => prev 
+        setAddress((prev: any) => prev 
           ? `${prev}\n[📍 Shared GPS Location: ${mapsLink}]`
           : `[📍 Shared GPS Location: ${mapsLink}]`
         );
@@ -900,8 +932,13 @@ export const Profile: React.FC = () => {
                 <div className="space-y-3 max-h-[300px] overflow-y-auto pr-1">
                   {priestBookings.map((b) => (
                     <div key={b.id} className="bg-gradient-to-r from-cream via-white to-cream border border-gold/25 p-3.5 rounded-xl shadow-sm relative overflow-hidden transition-all duration-300 hover:shadow-md hover:border-gold/45">
-                      <div className="absolute top-0 right-0 bg-maroon/10 text-maroon font-cinzel text-[8px] font-bold uppercase tracking-wider px-2 py-0.5 border-b border-l border-gold/20">
-                        {b.ritual_mode}
+                      <div className="absolute top-0 right-0 flex items-center gap-1.5 bg-maroon/10 border-b border-l border-gold/20 px-2.5 py-0.5 text-[8px] font-cinzel font-bold uppercase tracking-wider text-maroon">
+                        <span>{b.ritual_mode}</span>
+                        <span className="w-1 h-1 rounded-full bg-gold"></span>
+                        <span className={b.status === 'Pending_Devotee_Agreement' ? 'text-amber-600 animate-pulse font-extrabold' : ''}>
+                          {b.status === 'Pending_Devotee_Agreement' ? 'Awaiting Price' :
+                           b.status === 'Pending_Acharya_Confirmation' ? 'Pending Confirm' : b.status}
+                        </span>
                       </div>
                       <div className="flex gap-3">
                         <img 
@@ -915,14 +952,39 @@ export const Profile: React.FC = () => {
                           <span className="text-[10px] text-gray-500 block font-sans">Date: {b.booking_date} • Time Slot: {b.time_slot}</span>
                         </div>
                       </div>
-                      <div className="mt-3 pt-2.5 border-t border-gold/10 flex justify-end gap-2">
-                        <button
-                          type="button"
-                          onClick={() => navigate(`/track-order`, { state: { activeTab: 'bookings' } })}
-                          className="bg-maroon hover:bg-maroon-md text-gold-pale px-3.5 py-1.5 font-cinzel text-[9px] font-bold uppercase tracking-widest rounded shadow active:scale-98 transition-all flex items-center gap-1"
-                        >
-                          Enter Virtual Mandir Room ✦
-                        </button>
+                      <div className="mt-3 pt-2.5 border-t border-gold/10 flex flex-col gap-2">
+                        {b.status === 'Pending_Devotee_Agreement' ? (
+                          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 text-left w-full bg-gold/5 p-2.5 rounded-lg border border-gold/20">
+                            <div className="space-y-0.5 flex-grow">
+                              <span className="text-[9px] text-gray-500 font-cinzel uppercase tracking-wider block">Dakshina: ₹{b.fixed_price}</span>
+                              <span className="text-[10px] text-gray-700 block font-sans">Pay 25% Advance: <strong className="text-maroon">₹{b.advance_amount}</strong></span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleAgreeAndPayAdvance(b.id, b.advance_amount)}
+                              className="bg-gradient-to-r from-gold to-gold-lt text-maroon-dk hover:shadow-[0_0_15px_rgba(201,148,58,0.35)] px-4 py-2 font-cinzel text-[9px] font-bold uppercase tracking-widest rounded-lg shadow active:scale-98 transition-all shrink-0 cursor-pointer"
+                            >
+                              🪔 Agree & Pay Advance
+                            </button>
+                          </div>
+                        ) : b.status === 'Pending_Acharya_Confirmation' ? (
+                          <div className="text-[10px] text-gray-500 font-sans italic w-full text-center py-1 bg-gray-50/50 rounded border border-gray-100">
+                            Awaiting Acharya confirmation & price fixing...
+                          </div>
+                        ) : (
+                          <div className="flex justify-between items-center w-full gap-2">
+                            {b.fixed_price && (
+                              <span className="text-[9px] text-gray-500 font-cinzel">Total Dakshina: ₹{b.fixed_price} (Advance Settled)</span>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => navigate(`/track-order`, { state: { activeTab: 'bookings' } })}
+                              className="bg-maroon hover:bg-maroon-md text-gold-pale px-3.5 py-1.5 font-cinzel text-[9px] font-bold uppercase tracking-widest rounded shadow active:scale-98 transition-all flex items-center gap-1 cursor-pointer"
+                            >
+                              Enter Virtual Mandir Room ✦
+                            </button>
+                          </div>
+                        )}
                       </div>
                     </div>
                   ))}

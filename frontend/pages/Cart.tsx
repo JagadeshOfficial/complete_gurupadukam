@@ -24,6 +24,7 @@ export const Cart: React.FC = () => {
   const [phone, setPhone] = useState(user?.phone || '');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [selectedSavedAddressId, setSelectedSavedAddressId] = useState<string>('');
+  const [isEditingAddress, setIsEditingAddress] = useState(false);
 
   const getSavedAddresses = () => {
     if (!user?.location) return [];
@@ -51,6 +52,7 @@ export const Cart: React.FC = () => {
       setCity('');
       setState('');
       setPincode('');
+      setIsEditingAddress(true);
       return;
     }
     const matched = savedAddresses.find((a: any) => a.id === id);
@@ -59,6 +61,7 @@ export const Cart: React.FC = () => {
       setCity(matched.city || '');
       setState(matched.state || '');
       setPincode(matched.pincode || '');
+      setIsEditingAddress(false);
     }
   };
 
@@ -72,6 +75,7 @@ export const Cart: React.FC = () => {
         setCity(defaultAddr.city || '');
         setState(defaultAddr.state || '');
         setPincode(defaultAddr.pincode || '');
+        setIsEditingAddress(false);
       } else if (user.location) {
         try {
           const parsed = JSON.parse(user.location);
@@ -80,11 +84,17 @@ export const Cart: React.FC = () => {
             setCity(parsed.city || '');
             setState(parsed.state || '');
             setPincode(parsed.pincode || parsed.pin_code || '');
+            setIsEditingAddress(false);
             return;
           }
         } catch (e) {}
         setStreet(user.location);
+        setIsEditingAddress(false);
+      } else {
+        setIsEditingAddress(true);
       }
+    } else {
+      setIsEditingAddress(true);
     }
   }, [user]);
 
@@ -356,12 +366,40 @@ export const Cart: React.FC = () => {
 
   if (cart.length === 0) {
     return (
-      <div className="min-h-[60vh] flex flex-col items-center justify-center bg-cream animate-fade-in">
-        <div className="text-6xl mb-4">🛒</div>
-        <h2 className="font-cinzel text-2xl text-maroon mb-4">Your Cart is Empty</h2>
-        <Link to="/products" className="bg-maroon text-gold-pale font-cinzel uppercase tracking-widest px-8 py-3 text-sm hover:bg-maroon-md transition-colors">
-          Continue Shopping
-        </Link>
+      <div className="min-h-[70vh] flex flex-col items-center justify-center bg-[#FAF4EE] py-16 px-4 animate-fade-in text-center">
+        <div className="w-20 h-20 bg-white border-2 border-[#C9943A]/40 rounded-full flex items-center justify-center text-4xl shadow-md mb-4 text-[#5C0A20]">
+          🛒
+        </div>
+        <h2 className="font-cinzel text-2xl sm:text-3xl font-bold text-[#5C0A20] uppercase tracking-wider mb-2">
+          Your Multi-Store Cart is Empty
+        </h2>
+        <p className="font-garamond text-sm text-gray-700 max-w-xl mx-auto italic mb-6 leading-relaxed">
+          GuruPadukam aggregates your ritual requirements across multiple local stores (e.g. Sri Balaji Puja Bhandar, Shiva Flower Mart, Vinayaka Fruit Depot). Our smart logistics engine calculates inter-store distance, assigns a dedicated delivery partner to collect all items, and manages consolidated delivery for a single platform management fee of ₹29.
+        </p>
+
+        <div className="flex flex-wrap justify-center gap-3 mb-8 max-w-2xl">
+          <div className="bg-white border border-[#C9943A]/30 px-3.5 py-2 rounded-xl text-left text-xs shadow-sm">
+            <span className="font-bold text-[#5C0A20] block">📦 Sri Balaji Puja Bhandar</span>
+            <span className="text-[10px] text-gray-500 font-mono">Organic Samagri Kits</span>
+          </div>
+          <div className="bg-white border border-[#C9943A]/30 px-3.5 py-2 rounded-xl text-left text-xs shadow-sm">
+            <span className="font-bold text-[#5C0A20] block">🌸 Shiva Flower Mart</span>
+            <span className="text-[10px] text-gray-500 font-mono">Fresh Garlands & Torans</span>
+          </div>
+          <div className="bg-white border border-[#C9943A]/30 px-3.5 py-2 rounded-xl text-left text-xs shadow-sm">
+            <span className="font-bold text-[#5C0A20] block">🍎 Vinayaka Fruit Depot</span>
+            <span className="text-[10px] text-gray-500 font-mono">Fresh Ritual Prasadam Fruits</span>
+          </div>
+        </div>
+
+        <div className="flex flex-col sm:flex-row gap-3">
+          <Link to="/marketplace" className="bg-[#5C0A20] hover:bg-[#7A1228] text-[#E8C27A] font-cinzel font-bold text-xs uppercase tracking-widest px-8 py-3.5 rounded-xl shadow-md transition-all flex items-center justify-center gap-2">
+            <span>Explore Sourced Marketplace Stores</span> <ArrowRight size={14} />
+          </Link>
+          <Link to="/vaidika-purohita-peetham" className="bg-white hover:bg-[#FAF6F0] border border-[#C9943A]/40 text-[#5C0A20] font-cinzel font-bold text-xs uppercase tracking-widest px-8 py-3.5 rounded-xl transition-all">
+            Book Acharya First 🕉️
+          </Link>
+        </div>
       </div>
     );
   }
@@ -369,7 +407,15 @@ export const Cart: React.FC = () => {
   return (
     <div className="py-12 bg-cream min-h-screen animate-fade-in">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-        <h1 className="font-cinzel text-3xl font-bold text-maroon uppercase tracking-wider mb-8 border-b border-gold/20 pb-4">Your Sacred Cart</h1>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-gold/20 pb-4 mb-8">
+          <div>
+            <h1 className="font-cinzel text-3xl font-bold text-maroon uppercase tracking-wider">Multi-Store Sourced Cart</h1>
+            <p className="text-xs font-garamond text-gray-600 italic">Add samagri, fresh flowers & Nadaswaram from multiple local stores into one consolidated cart with 5% platform fee transparency.</p>
+          </div>
+          <div className="bg-[#FAF6F0] border border-[#C9943A]/40 text-[#5C0A20] px-3.5 py-1.5 rounded-xl font-mono text-xs font-bold self-start sm:self-auto">
+            🏬 Multi-Vendor Sourcing Active
+          </div>
+        </div>
         
         <div className="grid md:grid-cols-5 gap-8">
           {/* Cart Items List */}
@@ -396,134 +442,196 @@ export const Cart: React.FC = () => {
                   <MapPin size={18} className="text-gold" /> Shipping Address & Contact Details
                 </h3>
                 
-                {savedAddresses.length > 0 && (
-                  <div className="flex flex-col gap-1.5 pb-2 border-b border-gold/10 text-left">
-                    <span className="text-[10px] uppercase font-bold text-gray-500 block">Select Saved Shipping Address</span>
-                    <select
-                      value={selectedSavedAddressId}
-                      onChange={(e) => handleSelectSavedAddress(e.target.value)}
-                      className="block w-full px-3 py-2.5 border border-gold/30 text-xs text-gray-800 focus:outline-none focus:border-maroon bg-white rounded-lg cursor-pointer font-sans"
+                {!isEditingAddress && street && city && pincode ? (
+                  /* Read-Only Shipping Address Preview */
+                  <div className="space-y-4 animate-fade-in text-left">
+                    <div className="bg-gold/[0.03] border border-gold/25 p-5 rounded-xl space-y-2 text-sm">
+                      <div className="font-cinzel font-black text-maroon text-xs block uppercase tracking-widest border-b border-gold/10 pb-1.5 mb-1.5">
+                        ✦ Shipping Coordinates
+                      </div>
+                      <div className="font-bold text-gray-800 text-sm">{user?.name || 'Devotee'}</div>
+                      <div className="text-gray-700 leading-relaxed font-serif text-sm">
+                        {street}, {city}, {state} - <span className="font-sans font-bold text-maroon">{pincode}</span>
+                      </div>
+                      <div className="text-gray-600 text-xs mt-2.5 border-t border-gold/10 pt-2 flex flex-col gap-1">
+                        <span>📞 Phone: <span className="font-sans font-semibold text-gray-800">{phone || 'Not Specified'}</span></span>
+                        <span>✉️ Email: <span className="font-semibold text-gray-800">{user?.email || 'Not Specified'}</span></span>
+                      </div>
+                    </div>
+                    
+                    {savedAddresses.length > 1 && (
+                      <div className="flex flex-col gap-1.5 text-left">
+                        <span className="text-[10px] uppercase font-bold text-gray-500 block">Switch saved shipping destination</span>
+                        <select
+                          value={selectedSavedAddressId}
+                          onChange={(e) => handleSelectSavedAddress(e.target.value)}
+                          className="block w-full px-3 py-2 border border-gold/30 text-xs text-gray-800 focus:outline-none focus:border-maroon bg-white rounded-lg cursor-pointer font-sans"
+                        >
+                          {savedAddresses.map((addr: any) => (
+                            <option key={addr.id} value={addr.id}>
+                              {addr.isDefault ? '⭐ [Default] ' : ''}{addr.street}, {addr.city} ({addr.pincode})
+                            </option>
+                          ))}
+                          <option value="new">+ Enter New Address</option>
+                        </select>
+                      </div>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => setIsEditingAddress(true)}
+                      className="w-full flex items-center justify-center gap-2 py-2.5 border-2 border-maroon text-maroon hover:bg-maroon hover:text-gold-pale font-cinzel font-bold text-xs uppercase tracking-widest transition-all rounded-lg active:scale-98 shadow-sm"
                     >
-                      {savedAddresses.map((addr: any) => (
-                        <option key={addr.id} value={addr.id}>
-                          {addr.isDefault ? '⭐ [Default] ' : ''}{addr.street}, {addr.city} ({addr.pincode})
-                        </option>
-                      ))}
-                      <option value="new">+ Enter New Address</option>
-                    </select>
+                      Modify / Edit Address Details ✎
+                    </button>
+                  </div>
+                ) : (
+                  /* Editable Input Form fields */
+                  <div className="space-y-4 animate-fade-in text-left">
+                    {savedAddresses.length > 0 && (
+                      <div className="flex flex-col gap-1.5 pb-2 border-b border-gold/10 text-left">
+                        <span className="text-[10px] uppercase font-bold text-gray-500 block">Select Saved Shipping Address</span>
+                        <select
+                          value={selectedSavedAddressId}
+                          onChange={(e) => handleSelectSavedAddress(e.target.value)}
+                          className="block w-full px-3 py-2.5 border border-gold/30 text-xs text-gray-800 focus:outline-none focus:border-maroon bg-white rounded-lg cursor-pointer font-sans"
+                        >
+                          {savedAddresses.map((addr: any) => (
+                            <option key={addr.id} value={addr.id}>
+                              {addr.isDefault ? '⭐ [Default] ' : ''}{addr.street}, {addr.city} ({addr.pincode})
+                            </option>
+                          ))}
+                          <option value="new">+ Enter New Address</option>
+                        </select>
+                      </div>
+                    )}
+                    
+                    {user?.location && (
+                      <button
+                        type="button"
+                        onClick={handlePrefillAddress}
+                        className="w-full flex items-center justify-center gap-2 py-2 border-2 border-dashed border-gold hover:bg-gold/10 text-maroon font-cinzel font-bold text-xs uppercase tracking-wider transition-all rounded-lg active:scale-98 shadow-sm"
+                      >
+                        <MapPin size={14} className="text-gold" /> {t('prefillBtn')}
+                      </button>
+                    )}
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="relative">
+                        <span className="text-[10px] uppercase font-bold text-gray-500 block mb-1">Customer Name</span>
+                        <div className="relative">
+                          <UserIcon className="absolute left-3 top-3 h-4.5 w-4.5 text-gray-400" />
+                          <input type="text" readOnly value={user?.name || ''} className="block w-full pl-10 pr-3 py-2 border border-gray-200 text-gray-900 bg-gray-50 sm:text-sm" />
+                        </div>
+                      </div>
+                      <div className="relative">
+                        <span className="text-[10px] uppercase font-bold text-gray-500 block mb-1">Customer Email</span>
+                        <div className="relative">
+                          <Mail className="absolute left-3 top-3 h-4.5 w-4.5 text-gray-400" />
+                          <input type="email" readOnly value={user?.email || ''} className="block w-full pl-10 pr-3 py-2 border border-gray-200 text-gray-900 bg-gray-50 sm:text-sm" />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="relative">
+                      <span className="text-[10px] uppercase font-bold text-gray-500 block mb-1">Contact Phone Number *</span>
+                      <div className="relative">
+                        <Phone className="absolute left-3 top-3 h-4.5 w-4.5 text-gray-400" />
+                        <input 
+                          type="tel" 
+                          required 
+                          value={phone} 
+                          onChange={(e) => setPhone(e.target.value)} 
+                          placeholder="Delivery contact number" 
+                          className="block w-full pl-10 pr-3 py-2.5 border border-gray-200 text-gray-900 focus:ring-maroon focus:border-maroon sm:text-sm bg-cream/20" 
+                        />
+                      </div>
+                    </div>
+
+                    <div className="relative">
+                      <span className="text-[10px] uppercase font-bold text-gray-500 block mb-1">Street Address / Landmark *</span>
+                      <input 
+                        type="text" 
+                        required 
+                        value={street} 
+                        onChange={(e) => setStreet(e.target.value)} 
+                        placeholder="Flat/House No, Building Name, Street Name" 
+                        className="block w-full px-3 py-2.5 border border-gray-200 text-gray-900 focus:ring-maroon focus:border-maroon sm:text-sm bg-cream/20" 
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      <div>
+                        <span className="text-[10px] uppercase font-bold text-gray-500 block mb-1">City *</span>
+                        <input 
+                          type="text" 
+                          required 
+                          value={city} 
+                          onChange={(e) => setCity(e.target.value)} 
+                          placeholder="City Name" 
+                          className="block w-full px-3 py-2.5 border border-gray-200 text-gray-900 focus:ring-maroon focus:border-maroon sm:text-sm bg-cream/20" 
+                        />
+                      </div>
+                      <div>
+                        <span className="text-[10px] uppercase font-bold text-gray-500 block mb-1">State *</span>
+                        <input 
+                          type="text" 
+                          required 
+                          value={state} 
+                          onChange={(e) => setState(e.target.value)} 
+                          placeholder="State Name" 
+                          className="block w-full px-3 py-2.5 border border-gray-200 text-gray-900 focus:ring-maroon focus:border-maroon sm:text-sm bg-cream/20" 
+                        />
+                      </div>
+                      <div>
+                        <span className="text-[10px] uppercase font-bold text-gray-500 block mb-1">Pincode / Zip *</span>
+                        <input 
+                          type="text" 
+                          required 
+                          value={pincode} 
+                          onChange={(e) => setPincode(e.target.value)} 
+                          placeholder="6-digit Pincode" 
+                          maxLength={6}
+                          className="block w-full px-3 py-2.5 border border-gray-200 text-gray-900 focus:ring-maroon focus:border-maroon sm:text-sm bg-cream/20" 
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col gap-2 pt-2 border-t border-gold/10 mt-2">
+                      <button
+                        type="button"
+                        onClick={handleDetectCoords}
+                        disabled={isDetectingCoords}
+                        className="w-full flex items-center justify-center gap-2 py-2.5 border-2 border-dashed border-gold hover:bg-gold/10 text-maroon font-cinzel font-bold text-xs uppercase tracking-wider transition-all rounded-lg active:scale-98 shadow-sm"
+                      >
+                        <MapPin size={14} className="text-gold" /> {isDetectingCoords ? 'Pinpointing GPS Coordinates...' : '📍 Share Current GPS Location for Express Delivery'}
+                      </button>
+                      {coordsSuccessMsg && (
+                        <p className="text-[10px] text-green-700 font-bold text-center font-sans animate-fade-in">
+                          {coordsSuccessMsg}
+                        </p>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!street || !city || !state || !pincode) {
+                          alert("Please fill in all address fields (*).");
+                          return;
+                        }
+                        setIsEditingAddress(false);
+                      }}
+                      className="w-full bg-maroon text-gold-pale hover:bg-maroon-md font-cinzel font-bold text-xs uppercase tracking-widest py-3.5 rounded-lg shadow-sm mt-3"
+                    >
+                      ✓ Save & Confirm Address
+                    </button>
                   </div>
                 )}
-                
-                {user?.location && (
-                  <button
-                    type="button"
-                    onClick={handlePrefillAddress}
-                    className="w-full flex items-center justify-center gap-2 py-2 border-2 border-dashed border-gold hover:bg-gold/10 text-maroon font-cinzel font-bold text-xs uppercase tracking-wider transition-all rounded-lg active:scale-98 shadow-sm"
-                  >
-                    <MapPin size={14} className="text-gold" /> {t('prefillBtn')}
-                  </button>
-                )}
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="relative">
-                    <span className="text-[10px] uppercase font-bold text-gray-500 block mb-1">Customer Name</span>
-                    <div className="relative">
-                      <UserIcon className="absolute left-3 top-3 h-4.5 w-4.5 text-gray-400" />
-                      <input type="text" readOnly value={user?.name || ''} className="block w-full pl-10 pr-3 py-2 border border-gray-200 text-gray-900 bg-gray-50 sm:text-sm" />
-                    </div>
-                  </div>
-                  <div className="relative">
-                    <span className="text-[10px] uppercase font-bold text-gray-500 block mb-1">Customer Email</span>
-                    <div className="relative">
-                      <Mail className="absolute left-3 top-3 h-4.5 w-4.5 text-gray-400" />
-                      <input type="email" readOnly value={user?.email || ''} className="block w-full pl-10 pr-3 py-2 border border-gray-200 text-gray-900 bg-gray-50 sm:text-sm" />
-                    </div>
-                  </div>
-                </div>
-
-                <div className="relative">
-                  <span className="text-[10px] uppercase font-bold text-gray-500 block mb-1">Contact Phone Number *</span>
-                  <div className="relative">
-                    <Phone className="absolute left-3 top-3 h-4.5 w-4.5 text-gray-400" />
-                    <input 
-                      type="tel" 
-                      required 
-                      value={phone} 
-                      onChange={(e) => setPhone(e.target.value)} 
-                      placeholder="Delivery contact number" 
-                      className="block w-full pl-10 pr-3 py-2.5 border border-gray-200 text-gray-900 focus:ring-maroon focus:border-maroon sm:text-sm bg-cream/20" 
-                    />
-                  </div>
-                </div>
-
-                <div className="relative">
-                  <span className="text-[10px] uppercase font-bold text-gray-500 block mb-1">Street Address / Landmark *</span>
-                  <input 
-                    type="text" 
-                    required 
-                    value={street} 
-                    onChange={(e) => setStreet(e.target.value)} 
-                    placeholder="Flat/House No, Building Name, Street Name" 
-                    className="block w-full px-3 py-2.5 border border-gray-200 text-gray-900 focus:ring-maroon focus:border-maroon sm:text-sm bg-cream/20" 
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div>
-                    <span className="text-[10px] uppercase font-bold text-gray-500 block mb-1">City *</span>
-                    <input 
-                      type="text" 
-                      required 
-                      value={city} 
-                      onChange={(e) => setCity(e.target.value)} 
-                      placeholder="City Name" 
-                      className="block w-full px-3 py-2.5 border border-gray-200 text-gray-900 focus:ring-maroon focus:border-maroon sm:text-sm bg-cream/20" 
-                    />
-                  </div>
-                  <div>
-                    <span className="text-[10px] uppercase font-bold text-gray-500 block mb-1">State *</span>
-                    <input 
-                      type="text" 
-                      required 
-                      value={state} 
-                      onChange={(e) => setState(e.target.value)} 
-                      placeholder="State Name" 
-                      className="block w-full px-3 py-2.5 border border-gray-200 text-gray-900 focus:ring-maroon focus:border-maroon sm:text-sm bg-cream/20" 
-                    />
-                  </div>
-                  <div>
-                    <span className="text-[10px] uppercase font-bold text-gray-500 block mb-1">Pincode / Zip *</span>
-                    <input 
-                      type="text" 
-                      required 
-                      value={pincode} 
-                      onChange={(e) => setPincode(e.target.value)} 
-                      placeholder="6-digit Pincode" 
-                      maxLength={6}
-                      className="block w-full px-3 py-2.5 border border-gray-200 text-gray-900 focus:ring-maroon focus:border-maroon sm:text-sm bg-cream/20" 
-                    />
-                  </div>
-                </div>
-
-                <div className="flex flex-col gap-2 pt-2 border-t border-gold/10 mt-2">
-                  <button
-                    type="button"
-                    onClick={handleDetectCoords}
-                    disabled={isDetectingCoords}
-                    className="w-full flex items-center justify-center gap-2 py-2.5 border-2 border-dashed border-gold hover:bg-gold/10 text-maroon font-cinzel font-bold text-xs uppercase tracking-wider transition-all rounded-lg active:scale-98 shadow-sm"
-                  >
-                    <MapPin size={14} className="text-gold" /> {isDetectingCoords ? 'Pinpointing GPS Coordinates...' : '📍 Share Current GPS Location for Express Delivery'}
-                  </button>
-                  {coordsSuccessMsg && (
-                    <p className="text-[10px] text-green-700 font-bold text-center font-sans animate-fade-in">
-                      {coordsSuccessMsg}
-                    </p>
-                  )}
-                </div>
 
                 <button 
                   onClick={() => setIsCheckingOut(false)} 
-                  className="text-xs uppercase tracking-widest font-cinzel font-bold text-maroon hover:text-gold transition-colors mt-4 block"
+                  className="text-xs uppercase tracking-widest font-cinzel font-bold text-maroon hover:text-gold transition-colors mt-4 block text-left"
                 >
                   ← Back to Cart
                 </button>
@@ -589,9 +697,9 @@ export const Cart: React.FC = () => {
                 </div>
               )}
               <div className="flex justify-between text-gray-600">
-                <span>Shiprocket Courier Shipping</span>
+                <span>Multi-Store Logistics (Distance Route)</span>
                 {isFreeShipping ? (
-                  <span className="text-green-600 font-bold">Free</span>
+                  <span className="text-green-600 font-bold">Included Free</span>
                 ) : hasLocation ? (
                   <span className="text-gray-900 font-medium">₹{shippingFee}</span>
                 ) : (
@@ -604,14 +712,13 @@ export const Cart: React.FC = () => {
                 </div>
               )}
 
-              <div className="flex justify-between text-gray-500 text-xs border-t border-dashed border-gray-100 pt-2 pb-1">
-                <span>Platform Fee</span>
-                <span className="font-mono text-green-600 font-bold">₹0 (Free)</span>
+              <div className="flex justify-between text-gray-700 text-xs border-t border-dashed border-gray-200 pt-2 pb-1">
+                <span className="font-semibold">Multi-Store Management Platform Fee</span>
+                <span className="font-mono text-[#5C0A20] font-bold">₹29 + GST (₹34.22)</span>
               </div>
 
-
               <div className="border-t border-gray-200 pt-3 flex justify-between font-cinzel font-bold text-xl text-maroon">
-                <span>Total</span><span>₹{finalTotal}</span>
+                <span>Total</span><span>₹{finalTotal + 34}</span>
               </div>
             </div>
 

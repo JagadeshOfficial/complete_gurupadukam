@@ -37,13 +37,92 @@ interface Purohit {
   teaching_interest?: number;
 }
 
+const MOCK_PUROHITS: Record<string, Purohit> = {
+  acharya_1: {
+    id: 'acharya_1',
+    name: 'Shri Ramakrishna Sharma',
+    specialization: 'Vedic Astrology, Homams & Marriage Rituals',
+    rating: 5.0,
+    fee: 2100,
+    image: '',
+    location: 'Hyderabad',
+    bookings_count: 124,
+    bio: 'Vaidika Scholar specializing in authentic Rigvedic rituals, homas, and astrology matching.',
+    credentials: 'Rigveda Certified, Tirupati Veda Pathashala',
+    portfolio_images: JSON.stringify([]),
+    email: 'priest.ramakrishna@gurupadukam.com',
+    phone: '+91 98765 43210',
+    experience_years: 12,
+    languages: 'Telugu, Sanskrit, Hindi',
+    is_verified: 1,
+    banner_image: ''
+  },
+  acharya_2: {
+    id: 'acharya_2',
+    name: 'Shri Adusumalli Praveen Sharma',
+    specialization: 'Housewarming, Satyanarayana Vratham',
+    rating: 4.9,
+    fee: 1500,
+    image: '',
+    location: 'Bengaluru',
+    bookings_count: 89,
+    bio: 'Respected scholar from a lineage of temple priests. Expert in Satyanarayana Vratam and Griha Pravesham.',
+    credentials: 'Yajurveda Certified, Sringeri Pathashala',
+    portfolio_images: JSON.stringify([]),
+    email: 'priest.praveen@gurupadukam.com',
+    phone: '+91 98765 43211',
+    experience_years: 10,
+    languages: 'Telugu, Kannada, Sanskrit, English',
+    is_verified: 1,
+    banner_image: ''
+  },
+  acharya_3: {
+    id: 'acharya_3',
+    name: 'Shri SaiRam Sharma',
+    specialization: 'Navagraha Shanti, Rudrabhishekam',
+    rating: 4.8,
+    fee: 1100,
+    image: '',
+    location: 'Chennai',
+    bookings_count: 56,
+    bio: 'Known for pristine pronunciation of Rudram and Chamakam. Specializes in Shanti pujas.',
+    credentials: 'Krishna Yajurveda Scholar, Kanchi Mutt Veda Pathashala',
+    portfolio_images: JSON.stringify([]),
+    email: 'priest.sairam@gurupadukam.com',
+    phone: '+91 98765 43212',
+    experience_years: 8,
+    languages: 'Tamil, Telugu, Sanskrit',
+    is_verified: 1,
+    banner_image: ''
+  },
+  acharya_4: {
+    id: 'acharya_4',
+    name: 'Shri Shiva Kumar Sharma Rallabandi',
+    specialization: 'Chandi Homam, Ayush Homam',
+    rating: 5.0,
+    fee: 3100,
+    image: '',
+    location: 'Hyderabad',
+    bookings_count: 210,
+    bio: 'Highly experienced senior acharya for large-scale Chandi Homams and corporate office blessings.',
+    credentials: 'Maha Acharya title, Vedabhavan Hyderabad',
+    portfolio_images: JSON.stringify([]),
+    email: 'priest.shivakumar@gurupadukam.com',
+    phone: '+91 98765 43213',
+    experience_years: 18,
+    languages: 'Telugu, Sanskrit, Hindi, English',
+    is_verified: 1,
+    banner_image: ''
+  }
+};
+
 export const PriestProfile: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const location = useLocation();
   const searchParams = new URLSearchParams(location.search);
   const fromGurukulam = searchParams.get('from') === 'gurukulam';
-  const { user, token } = useAppContext();
+  const { user, token, t } = useAppContext();
 
   const [priest, setPriest] = useState<Purohit | null>(null);
   const [reviews, setReviews] = useState<Review[]>([]);
@@ -70,6 +149,7 @@ export const PriestProfile: React.FC = () => {
   const [bookingForm, setBookingForm] = useState({
     poojaType: 'Satyanarayana Vratam',
     bookingDate: '',
+    endDate: '',
     timeSlot: '06:00 AM - 09:00 AM (Pratah Kaal)',
     ritualMode: 'Offline',
     address: '',
@@ -77,6 +157,7 @@ export const PriestProfile: React.FC = () => {
   });
   const [bookingLoading, setBookingLoading] = useState(false);
   const [bookingSuccessMsg, setBookingSuccessMsg] = useState<string | null>(null);
+  const [bookingError, setBookingError] = useState<string | null>(null);
   const [customTime, setCustomTime] = useState<string>('');
 
   // Review Form State
@@ -160,11 +241,67 @@ export const PriestProfile: React.FC = () => {
           instructor_bio: data.purohit.instructor_bio || ''
         });
       } else {
-        const errData = await res.json();
-        setError(errData.message || 'Failed to load priest profile.');
+        if (id && MOCK_PUROHITS[id]) {
+          const mockPriest = MOCK_PUROHITS[id];
+          setPriest(mockPriest);
+          setReviews([]);
+          setPriestClasses([]);
+          setHasBooked(false);
+          setPosts([]);
+          setEditForm({
+            name: mockPriest.name,
+            specialization: mockPriest.specialization,
+            fee: mockPriest.fee,
+            image: mockPriest.image,
+            bio: mockPriest.bio || '',
+            credentials: mockPriest.credentials || '',
+            portfolioImages: [],
+            email: mockPriest.email || '',
+            phone: mockPriest.phone || '',
+            location: mockPriest.location,
+            experience_years: mockPriest.experience_years || 5,
+            languages: mockPriest.languages || 'Telugu, Sanskrit',
+            banner_image: mockPriest.banner_image || '',
+            teaching_interest: mockPriest.teaching_interest === 1,
+            teaching_specialization: '',
+            instructor_bio: ''
+          });
+          setError(null);
+        } else {
+          const errData = await res.json();
+          setError(errData.message || 'Failed to load priest profile.');
+        }
       }
     } catch (e) {
-      setError('Connection failed. Please retry.');
+      if (id && MOCK_PUROHITS[id]) {
+        const mockPriest = MOCK_PUROHITS[id];
+        setPriest(mockPriest);
+        setReviews([]);
+        setPriestClasses([]);
+        setHasBooked(false);
+        setPosts([]);
+        setEditForm({
+          name: mockPriest.name,
+          specialization: mockPriest.specialization,
+          fee: mockPriest.fee,
+          image: mockPriest.image,
+          bio: mockPriest.bio || '',
+          credentials: mockPriest.credentials || '',
+          portfolioImages: [],
+          email: mockPriest.email || '',
+          phone: mockPriest.phone || '',
+          location: mockPriest.location,
+          experience_years: mockPriest.experience_years || 5,
+          languages: mockPriest.languages || 'Telugu, Sanskrit',
+          banner_image: mockPriest.banner_image || '',
+          teaching_interest: mockPriest.teaching_interest === 1,
+          teaching_specialization: '',
+          instructor_bio: ''
+        });
+        setError(null);
+      } else {
+        setError('Connection failed. Please retry.');
+      }
     } finally {
       setLoading(false);
     }
@@ -226,6 +363,7 @@ export const PriestProfile: React.FC = () => {
     }
 
     setBookingLoading(true);
+    setBookingError(null);
     try {
       const payload = {
         ...bookingForm,
@@ -247,10 +385,10 @@ export const PriestProfile: React.FC = () => {
         fetchProfile(); // refresh page state
         fetchUserBookings(); // refresh review eligibility
       } else {
-        alert(data.message || 'Booking request failed.');
+        setBookingError(data.message || 'Booking request failed.');
       }
     } catch (err) {
-      alert('Server error occurred.');
+      setBookingError('Server error occurred.');
     } finally {
       setBookingLoading(false);
     }
@@ -402,9 +540,9 @@ export const PriestProfile: React.FC = () => {
       });
       if (res.ok) {
         const data = await res.json();
-        setPosts(prev => prev.map(p => p.id === postId ? { ...p, likes_count: data.likesCount } : p));
+        setPosts((prev: any[]) => prev.map(p => p.id === postId ? { ...p, likes_count: data.likesCount } : p));
         if (selectedPost && selectedPost.id === postId) {
-          setSelectedPost(prev => prev ? { ...prev, likes_count: data.likesCount } : null);
+          setSelectedPost((prev: any) => prev ? { ...prev, likes_count: data.likesCount } : null);
         }
       }
     } catch (e) {
@@ -414,7 +552,7 @@ export const PriestProfile: React.FC = () => {
 
   // Dynamic seal calculation based on completed pooja count
   const getVerificationSeal = () => {
-    const count = priest.bookings_count || 0;
+    const count = priest?.bookings_count || 0;
     if (count < 10) return null;
     let tier = '';
     let badgeColor = '';
@@ -475,7 +613,7 @@ export const PriestProfile: React.FC = () => {
   }
 
   return (
-    <div className="bg-[#FAF8F5] min-h-screen pb-24 font-sans relative overflow-hidden">
+    <div className="bg-[#FAF4EE] min-h-screen pt-24 pb-24 font-sans relative overflow-hidden text-left">
       <style>{`
         @media print {
           /* Hide website navigation, footer, whatsapp button, and other non-printable items */
@@ -522,11 +660,11 @@ export const PriestProfile: React.FC = () => {
       
       {/* Banner / Header Background (Allows Custom Background Setting) */}
       <div 
-        className="relative h-64 w-full bg-gradient-to-r from-maroon via-[#3D0311] to-maroon overflow-hidden bg-cover bg-center no-print"
+        className="relative h-64 w-full bg-gradient-to-r from-[#5C0A20] via-[#7A1228] to-[#5C0A20] overflow-hidden bg-cover bg-center no-print border-b-2 border-[#C9943A]/40"
         style={priest.banner_image ? { backgroundImage: `url(${priest.banner_image})` } : {}}
       >
-        <div className="absolute inset-0 bg-black/30 backdrop-blur-[0.5px]"></div>
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-gold/5 via-transparent to-transparent"></div>
+        <div className="absolute inset-0 bg-[#5C0A20]/40 backdrop-blur-sm"></div>
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-[#C9943A]/15 via-transparent to-transparent"></div>
         
         {/* Decorative Golden Mandala Watermark & Sanskrit Text Overlay */}
         <div className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-1/4 opacity-[0.08] pointer-events-none w-96 h-96 select-none border-8 border-gold rounded-full flex items-center justify-center">
@@ -564,7 +702,7 @@ export const PriestProfile: React.FC = () => {
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 -mt-24 relative z-20">
 
         {/* Dynamic Digital Visiting Card (Generated automatically, displayed on top of page) */}
-        <div id="vedic-visiting-card" className="relative w-full max-w-2xl mx-auto bg-gradient-to-br from-[#5C0A20] via-[#3D0311] to-[#200208] border-4 border-[#C9943A] rounded-2xl p-6 sm:p-8 shadow-2xl text-[#FCFBF8] mb-8 overflow-hidden">
+        <div id="vedic-visiting-card" className="relative w-full max-w-2xl mx-auto bg-gradient-to-br from-[#120408]/95 via-[#1a050b]/95 to-[#120408]/95 backdrop-blur-xl border-2 border-[#C9943A]/40 rounded-2xl p-6 sm:p-8 shadow-[0_20px_50px_rgba(0,0,0,0.5)] text-[#FCFBF8] mb-8 overflow-hidden">
           {/* Card background watermarks/decorations */}
           <div className="absolute right-0 top-1/2 -translate-y-1/2 opacity-[0.03] pointer-events-none w-72 h-72 rounded-full border-4 border-[#C9943A]" />
           <div className="absolute left-4 top-4 w-6 h-6 border-t-2 border-l-2 border-[#C9943A]/50 rounded-tl-md" />
@@ -575,7 +713,7 @@ export const PriestProfile: React.FC = () => {
           <div className="flex flex-col sm:flex-row gap-6 items-center">
             {/* Left Column: Avatar */}
             <div className="relative shrink-0">
-              <div className="w-28 h-28 rounded-full overflow-hidden border-2 border-[#C9943A] shadow-lg bg-black flex items-center justify-center">
+              <div className="w-28 h-28 rounded-full overflow-hidden border-2 border-[#C9943A] shadow-lg bg-[#3D0311] flex items-center justify-center">
                 {priest.image ? (
                   <img src={priest.image} alt={priest.name} className="w-full h-full object-cover" />
                 ) : (
@@ -585,7 +723,7 @@ export const PriestProfile: React.FC = () => {
                 )}
               </div>
               <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 bg-[#C9943A] text-[#5C0A20] font-cinzel font-bold text-[8px] uppercase tracking-widest px-2.5 py-0.5 rounded-full shadow-sm whitespace-nowrap">
-                {isInstructor ? 'PUROHITA & ACHARYA' : 'PUROHITA'}
+                PUROHITA
               </div>
             </div>
 
@@ -595,16 +733,14 @@ export const PriestProfile: React.FC = () => {
                 <div className="flex items-center justify-center sm:justify-start gap-2.5 mb-1.5">
                   <img src={LOGO_URL} alt="Gurupadukam Logo" className="w-6 h-6 object-contain rounded-full border border-[#C9943A]/30 bg-white p-0.5 shadow-sm shrink-0" />
                   <div className="text-[10px] tracking-[0.25em] text-[#C9943A] font-cinzel font-bold uppercase">
-                    Gurupadukam {isInstructor ? 'Peetham & Gurukulam' : 'Vaidika Purohitha Peetham'}
+                    Gurupadukam Vaidika Purohitha Peetham
                   </div>
                 </div>
                 <h2 className="font-cinzel text-xl sm:text-2xl font-black text-white tracking-wide mt-1 truncate">
                   {priest.name}
                 </h2>
                 <p className="font-garamond text-sm text-[#E5D3B3] italic tracking-wide truncate">
-                  {isInstructor 
-                    ? `Rituals: ${priest.specialization} • Classes: ${priest.teaching_specialization || priest.specialization}` 
-                    : `Specialized in Rituals: ${priest.specialization}`}
+                  Specialized in Rituals: {priest.specialization}
                 </p>
               </div>
 
@@ -706,22 +842,12 @@ export const PriestProfile: React.FC = () => {
               <div className="mt-6 w-full space-y-3">
                 <button
                   onClick={() => setShowBookModal(true)}
-                  className="w-full bg-maroon hover:bg-maroon-md text-gold-pale font-cinzel font-bold text-xs uppercase tracking-widest py-3.5 rounded-xl shadow-md transition-colors"
+                  className="w-full bg-[#5C0A20] hover:bg-[#7A1228] text-[#E8C27A] font-cinzel font-bold text-xs uppercase tracking-widest py-4 rounded-xl shadow-lg border-2 border-[#C9943A] transition-all transform hover:scale-[1.02] cursor-pointer"
                 >
-                  Book Pooja 🕉️
+                  Book Pooja / Reserve Slot 🕉️
                 </button>
 
-                {isInstructor && (
-                  <button
-                    onClick={() => {
-                      const el = document.getElementById('classes-section');
-                      if (el) el.scrollIntoView({ behavior: 'smooth' });
-                    }}
-                    className="w-full bg-[#C9943A] hover:bg-[#E2B765] text-[#3D0311] font-cinzel font-bold text-xs uppercase tracking-widest py-3.5 rounded-xl shadow-md transition-colors"
-                  >
-                    View Classes 📚
-                  </button>
-                )}
+
 
                 <button
                   onClick={handleShare}
@@ -763,12 +889,7 @@ export const PriestProfile: React.FC = () => {
                     <Award size={14} className="text-gold" /> 
                     {priest.bookings_count} Rituals Completed{priest.bookings_count >= 100 ? ' (Gold Badge 🥇)' : priest.bookings_count >= 50 ? ' (Silver Badge 🥈)' : ''}
                   </span>
-                  {isInstructor && (
-                    <span className="flex items-center gap-1.5">
-                      <Award size={14} className="text-gold" /> 
-                      {priestClasses.length} Courses Led
-                    </span>
-                  )}
+
                   <span className="flex items-center gap-1.5">
                     <Award size={14} className="text-gold" /> 
                     {priest.experience_years || 5} Years Experience
@@ -789,16 +910,7 @@ export const PriestProfile: React.FC = () => {
                     {priest.bio || 'Vetted Vedic Purohita certified to conduct authentic Vedic ceremonies, poojas, gotra-sankalpams, and homams.'}
                   </p>
                 </div>
-                {isInstructor && (
-                  <div className="space-y-2 pt-2 border-t border-gold/10">
-                    <h3 className="font-cinzel text-xs font-bold text-maroon uppercase tracking-widest border-l-2 border-gold pl-2">
-                      Instructor Biography (Acharya)
-                    </h3>
-                    <p className="font-garamond text-sm text-gray-700 leading-relaxed whitespace-pre-wrap italic">
-                      {priest.instructor_bio || 'Vetted traditional scholar certified to conduct authentic Vedic ceremonies, homams, and lectures.'}
-                    </p>
-                  </div>
-                )}
+
               </div>
 
               {/* Vedic Credentials */}
@@ -811,35 +923,7 @@ export const PriestProfile: React.FC = () => {
                 </p>
               </div>
 
-              {/* Vedic Classes Handled (Gurukulam) */}
-              {isInstructor && (
-                <div id="classes-section" className="space-y-4 text-left scroll-mt-6 border-t border-gold/10 pt-4">
-                  <h3 className="font-cinzel text-xs font-bold text-maroon uppercase tracking-widest border-l-2 border-gold pl-2">
-                    Vedic Classes Handled (Gurukulam)
-                  </h3>
-                  {priestClasses.length === 0 ? (
-                    <p className="text-xs text-gray-500 font-garamond italic pl-4">No active sessional cohorts scheduled currently. This instructor teaches Sandhyavandanam and general Vedic recitation. Contact us to propose a cohort.</p>
-                  ) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                      {priestClasses.map((cls: any) => (
-                        <div key={cls.id} className="bg-cream/20 border border-gold/15 p-4 rounded-xl flex flex-col justify-between space-y-4 shadow-sm">
-                          <div className="flex gap-3 items-center">
-                            <img 
-                              src={cls.image || 'https://images.unsplash.com/photo-1545128485-c400e7702796?q=80&w=80'} 
-                              alt={cls.title} 
-                              className="w-12 h-12 rounded-lg border border-gold/30 object-cover bg-white shrink-0" 
-                            />
-                            <div className="min-w-0">
-                              <strong className="font-cinzel text-xs text-maroon-dk block truncate">{cls.title}</strong>
-                              <span className="text-[10px] text-gray-500 font-sans block truncate">{cls.time}</span>
-                            </div>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
+
 
               {/* Contact coordinates: Masked for Privacy */}
               <div className="space-y-2 text-left bg-cream/10 border border-gold/25 p-5 rounded-2xl">
@@ -988,7 +1072,6 @@ export const PriestProfile: React.FC = () => {
         )}
 
         {/* Dynamic Reviews Section */}
-        {block_content_unneeded_here => {}}
         <div className="mt-12 grid grid-cols-1 lg:grid-cols-3 gap-8 no-print">
           
           {/* Reviews List */}
@@ -1107,16 +1190,7 @@ export const PriestProfile: React.FC = () => {
               </div>
             )}
 
-            {isInstructor && (
-              <div className="bg-white p-6 border border-gold/20 rounded-2xl text-center text-gray-500 text-xs italic font-garamond space-y-2">
-                <span className="text-[10px] font-cinzel font-bold text-maroon tracking-wider uppercase block border-b border-gold/10 pb-1">
-                  ✦ Student Evaluation ✦
-                </span>
-                <p className="leading-relaxed">
-                  Student ratings and feedback are aggregated from Gurukulam course completion surveys. To submit feedback for an instructor, please complete your course evaluation in the Student Portal.
-                </p>
-              </div>
-            )}
+
           </div>
         </div>
 
@@ -1144,18 +1218,51 @@ export const PriestProfile: React.FC = () => {
                   <select
                     value={bookingForm.poojaType}
                     onChange={(e) => setBookingForm({ ...bookingForm, poojaType: e.target.value })}
-                    className="block w-full px-3 py-2 border border-gold/30 text-xs text-gray-700 bg-white rounded-lg focus:outline-none focus:ring-1 focus:ring-maroon"
+                    className="block w-full px-3 py-2 border border-gold/30 text-xs text-gray-700 bg-white rounded-lg focus:outline-none focus:ring-1 focus:ring-maroon cursor-pointer"
                   >
-                    <option value="Satyanarayana Vratam">Satyanarayana Vratam</option>
-                    <option value="Maha Chandi Homam">Maha Chandi Homam</option>
-                    <option value="Griha Pravesham">Griha Pravesham</option>
-                    <option value="Vivaham">Vivaham (Vedic Wedding)</option>
-                    <option value="Namakaranam">Namakaranam (Naming Ceremony)</option>
+                    <option value="Ganapati Pooja">{t('ritual_ganapati_pooja')}</option>
+                    <option value="Punyaha Vachanam">{t('ritual_punyahavachanam')}</option>
+                    <option value="Gruhapravesham">{t('ritual_gruhapravesham')}</option>
+                    <option value="Gruhapravesham & Satyanarayana Swamy Vratham">{t('ritual_gruha_satyanarayana')}</option>
+                    <option value="Gruhapravesham, Homam & Vratham">{t('ritual_gruha_homam_vratham')}</option>
+                    <option value="Gruhapravesham, Inti Lagnam, Homam & Vratham">{t('ritual_gruha_marriage_homam_vratham')}</option>
+                    <option value="Shankusthapana / Bhumi Pooja">{t('ritual_shankusthapana_bhumi')}</option>
+                    <option value="Vyapara Prarambham">{t('ritual_vyapara_prarambham')}</option>
+                    <option value="Ganapati Homam">{t('ritual_ganapati_homam')}</option>
+                    <option value="Nakshatra Shanti">{t('ritual_nakshatra_shanti')}</option>
+                    <option value="Nischithartham">{t('ritual_nischithartham')}</option>
+                    <option value="Upanayanam">{t('ritual_upanayanam')}</option>
+                    <option value="Vivaham">{t('ritual_vivaham')}</option>
+                    <option value="Samagra Navagraha Pooja (Homam)">{t('ritual_samagra_navagraha')}</option>
+                    <option value="Chandi Homam">{t('ritual_chandi_homam')}</option>
+                    <option value="Poolu & Pandlu">{t('ritual_poolu_pandlu')}</option>
+                    <option value="Pelli (Bride Side)">{t('ritual_pelli_bride')}</option>
+                    <option value="Pelli (Groom Side)">{t('ritual_pelli_groom')}</option>
+                    <option value="Abdhikam">{t('ritual_abhdikam')}</option>
+                    <option value="Namakaranam">{t('ritual_namakaranam')}</option>
+                    <option value="Annaprasana">{t('ritual_annaprasana')}</option>
+                    <option value="Kesha Khandanam">{t('ritual_kesha_khandanam')}</option>
+                    <option value="Karnavedha">{t('ritual_karnavedha')}</option>
+                    <option value="Akshara Sweekaram">{t('ritual_akshara_sweekaram')}</option>
+                    <option value="Varalakshmi Vratham">{t('ritual_varalakshmi_vratham')}</option>
+                    <option value="Devata Kalyanam">{t('ritual_devata_kalyanam')}</option>
+                    <option value="Sudarshana Homam">{t('ritual_sudarshana_homam')}</option>
+                    <option value="Guru Pooja">{t('ritual_guru_pooja')}</option>
+                    <option value="Shata Rudrabhishekam">{t('ritual_shata_rudrabhishekam')}</option>
+                    <option value="Rudrabhishekam">{t('ritual_rudrabhishekam')}</option>
+                    <option value="Rudra Havanam">{t('ritual_rudra_havanam')}</option>
+                    <option value="Pooja, Abhishekam & Homam">{t('ritual_pooja_abhishekam_homam')}</option>
+                    <option value="Navagraha Abhishekam">{t('ritual_navagraha_abhishekam')}</option>
+                    <option value="Sri Satyanarayana Swamy Vratham">{t('ritual_satyadeva_vratham')}</option>
+                    <option value="Shani Tila, Tailabhishekam">{t('ritual_shani_tila_tailabhishekam')}</option>
+                    <option value="Anjaneya Swamy Abhishekam">{t('ritual_anjaneya_abhishekam')}</option>
+                    <option value="Sahasra Modaka Ganapati Homam">{t('ritual_sahasra_modaka')}</option>
+                    <option value="Other Custom Ritual Ceremony">{t('ritual_custom')}</option>
                   </select>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-gray-650 mb-1 font-cinzel">Booking Date</label>
+                  <label className="block text-xs font-bold text-gray-650 mb-1 font-cinzel">Booking Start Date</label>
                   <input
                     type="date"
                     required
@@ -1167,6 +1274,16 @@ export const PriestProfile: React.FC = () => {
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-gray-650 mb-1 font-cinzel">End Date (Optional, for multi-day)</label>
+                  <input
+                    type="date"
+                    value={bookingForm.endDate}
+                    min={bookingForm.bookingDate}
+                    onChange={(e) => setBookingForm({ ...bookingForm, endDate: e.target.value })}
+                    className="block w-full px-3 py-2 border border-gold/30 text-xs text-gray-700 bg-white rounded-lg focus:outline-none focus:ring-1 focus:ring-maroon"
+                  />
+                </div>
                 <div>
                   <label className="block text-xs font-bold text-gray-655 mb-1 font-cinzel">Time Slot</label>
                   <select
@@ -1215,6 +1332,12 @@ export const PriestProfile: React.FC = () => {
                   placeholder="Street address or online link details"
                 />
               </div>
+
+              {bookingError && (
+                <div className="bg-red-950/60 border border-red-500/50 p-4 text-xs text-red-200 font-sans rounded-2xl text-left font-semibold animate-shake">
+                  ⚠️ Booking Slot Conflict: {bookingError}
+                </div>
+              )}
 
               <div className="bg-maroon/5 border border-gold/20 p-4 rounded-xl space-y-2 text-xs">
                 <span className="text-[10px] font-cinzel font-bold text-maroon tracking-wider uppercase block">Booking Summary</span>
@@ -1349,43 +1472,7 @@ export const PriestProfile: React.FC = () => {
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 p-3 bg-cream/15 border border-gold/20 rounded-xl">
-                <input
-                  type="checkbox"
-                  id="teaching_interest"
-                  checked={editForm.teaching_interest}
-                  onChange={(e) => setEditForm({ ...editForm, teaching_interest: e.target.checked })}
-                  className="rounded border-gold/30 text-maroon focus:ring-maroon h-4 w-4 accent-maroon cursor-pointer"
-                />
-                <label htmlFor="teaching_interest" className="text-xs font-bold text-gray-700 font-cinzel cursor-pointer select-none">
-                  Interested in Teaching (Gurukulam Classes & Cohorts)
-                </label>
-              </div>
 
-              {editForm.teaching_interest && (
-                <div className="space-y-4 bg-maroon/5 p-4 rounded-xl border border-maroon/20">
-                  <div>
-                    <label className="block text-xs font-bold text-gray-655 mb-1 font-cinzel">Teaching Subjects / Course Topics</label>
-                    <input
-                      type="text"
-                      value={editForm.teaching_specialization}
-                      onChange={(e) => setEditForm({ ...editForm, teaching_specialization: e.target.value })}
-                      className="block w-full px-3 py-2 border border-gold/30 text-xs text-gray-955 bg-white rounded-lg"
-                      placeholder="e.g. Agama Shastras, Veda Chanting"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-gray-655 mb-1 font-cinzel">Instructor Biography</label>
-                    <textarea
-                      rows={3}
-                      value={editForm.instructor_bio}
-                      onChange={(e) => setEditForm({ ...editForm, instructor_bio: e.target.value })}
-                      className="block w-full px-3 py-2.5 border border-gold/30 text-xs text-gray-955 bg-white rounded-lg font-garamond"
-                      placeholder="Share your teaching philosophy and experience..."
-                    />
-                  </div>
-                </div>
-              )}
 
               <div>
                 <label className="block text-xs font-bold text-gray-655 mb-1 font-cinzel">Purohita Specializations (Rituals / Poojas)</label>

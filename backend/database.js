@@ -1,5 +1,5 @@
-import sqlite3 from 'sqlite3';
 import path from 'path';
+import fs from 'fs';
 import { fileURLToPath } from 'url';
 import bcrypt from 'bcryptjs';
 
@@ -19,40 +19,65 @@ export const dbInitPromise = new Promise((resolve) => {
 
 if (isMySQL) {
   console.log('✦ Database Engine: Hostinger Remote MySQL Pool Active');
-  
-  // Dynamic import to prevent crash on local SQLite development if mysql2 is not installed yet
-  const { default: mysql } = await import('mysql2/promise');
-  
-  const poolConfig = {
-    host: process.env.MYSQL_HOST,
-    port: parseInt(process.env.MYSQL_PORT || '3306'),
-    user: process.env.MYSQL_USER,
-    password: process.env.MYSQL_PASSWORD,
-    database: process.env.MYSQL_DATABASE,
-    waitForConnections: true,
-    connectionLimit: parseInt(process.env.MYSQL_CONNECTION_LIMIT || '25'),
-    queueLimit: 0,
-    enableKeepAlive: true,
-    keepAliveInitialDelay: 10000
-  };
-  
-  mysqlPool = mysql.createPool(poolConfig);
-  initializeDatabaseMySQL();
+  try {
+    const { default: mysql } = await import('mysql2/promise');
+    const poolConfig = {
+      host: process.env.MYSQL_HOST,
+      port: parseInt(process.env.MYSQL_PORT || '3306'),
+      user: process.env.MYSQL_USER,
+      password: process.env.MYSQL_PASSWORD,
+      database: process.env.MYSQL_DATABASE,
+      waitForConnections: true,
+      connectionLimit: parseInt(process.env.MYSQL_CONNECTION_LIMIT || '25'),
+      queueLimit: 0,
+      enableKeepAlive: true,
+      keepAliveInitialDelay: 10000
+    };
+    mysqlPool = mysql.createPool(poolConfig);
+    initializeDatabaseMySQL();
+  } catch (err) {
+    console.error('Failed initializing Remote MySQL Pool:', err.message);
+    if (dbInitResolve) dbInitResolve();
+  }
 } else {
-  console.log('✦ Database Engine: Local File-Based SQLite Active');
-  const dbPath = process.env.DATABASE_URL || process.env.DB_PATH || path.join(__dirname, 'gurupadukam.db');
-  db = new sqlite3.Database(dbPath, (err) => {
-    if (err) {
-      console.error('Error opening SQLite database:', err.message);
-    } else {
-      db.serialize(() => {
-        db.run("PRAGMA journal_mode=WAL");
-        db.run("PRAGMA synchronous=NORMAL");
-        db.run("PRAGMA busy_timeout=10000");
-      });
-      initializeDatabaseSQLite();
+  console.log('✦ Database Engine: File-Based SQLite Active');
+  const isVercel = !!process.env.VERCEL;
+  let dbPath = process.env.DATABASE_URL || process.env.DB_PATH || path.join(__dirname, 'gurupadukam.db');
+  
+  if (isVercel) {
+    dbPath = '/tmp/gurupadukam.db';
+    try {
+      if (!fs.existsSync(dbPath)) {
+        const srcDb = path.join(__dirname, 'gurupadukam.db');
+        if (fs.existsSync(srcDb)) {
+          fs.copyFileSync(srcDb, dbPath);
+          console.log('Copied database template to /tmp/gurupadukam.db');
+        }
+      }
+    } catch (e) {
+      console.error('Failed copying database template to /tmp:', e.message);
     }
-  });
+  }
+
+  try {
+    const { default: sqlite3Module } = await import('sqlite3');
+    db = new sqlite3Module.Database(dbPath, (err) => {
+      if (err) {
+        console.error('Error opening SQLite database:', err.message);
+        if (dbInitResolve) dbInitResolve();
+      } else {
+        db.serialize(() => {
+          try { db.run("PRAGMA journal_mode=WAL"); } catch (e) {}
+          try { db.run("PRAGMA synchronous=NORMAL"); } catch (e) {}
+          try { db.run("PRAGMA busy_timeout=10000"); } catch (e) {}
+        });
+        initializeDatabaseSQLite();
+      }
+    });
+  } catch (err) {
+    console.warn('SQLite native bindings not available on this serverless runtime:', err.message);
+    if (dbInitResolve) dbInitResolve();
+  }
 }
 
 // Unified Database Promise Wrapper Functions
@@ -60,6 +85,7 @@ export const dbQuery = (sql, params = []) => {
   if (isMySQL) {
     return new Promise(async (resolve, reject) => {
       try {
+        if (!mysqlPool) return resolve([]);
         const [rows] = await mysqlPool.execute(sql, params);
         resolve(rows);
       } catch (err) {
@@ -68,6 +94,7 @@ export const dbQuery = (sql, params = []) => {
     });
   } else {
     return new Promise((resolve, reject) => {
+      if (!db) return resolve([]);
       db.all(sql, params, (err, rows) => {
         if (err) reject(err);
         else resolve(rows);
@@ -80,6 +107,7 @@ export const dbRun = (sql, params = []) => {
   if (isMySQL) {
     return new Promise(async (resolve, reject) => {
       try {
+        if (!mysqlPool) return resolve({ id: Date.now(), changes: 1 });
         const [result] = await mysqlPool.execute(sql, params);
         resolve({ id: result.insertId, changes: result.affectedRows });
       } catch (err) {
@@ -88,9 +116,10 @@ export const dbRun = (sql, params = []) => {
     });
   } else {
     return new Promise((resolve, reject) => {
+      if (!db) return resolve({ id: Date.now(), changes: 1 });
       db.run(sql, params, function (err) {
         if (err) reject(err);
-        else resolve({ id: this.lastID, changes: this.changes });
+        else resolve({ id: this ? this.lastID : Date.now(), changes: this ? this.changes : 1 });
       });
     });
   }
@@ -100,6 +129,7 @@ export const dbGet = (sql, params = []) => {
   if (isMySQL) {
     return new Promise(async (resolve, reject) => {
       try {
+        if (!mysqlPool) return resolve(undefined);
         const [rows] = await mysqlPool.execute(sql, params);
         if (rows.length > 0) resolve(rows[0]);
         else resolve(undefined);
@@ -109,6 +139,7 @@ export const dbGet = (sql, params = []) => {
     });
   } else {
     return new Promise((resolve, reject) => {
+      if (!db) return resolve(undefined);
       db.get(sql, params, (err, row) => {
         if (err) reject(err);
         else resolve(row);
@@ -254,7 +285,10 @@ function initializeDatabaseSQLite() {
       status TEXT DEFAULT 'Confirmed',
       items TEXT,
       items_purchased INTEGER DEFAULT 0,
-      secure_deposit REAL DEFAULT 0
+      secure_deposit REAL DEFAULT 0,
+      fixed_price REAL DEFAULT NULL,
+      advance_amount REAL DEFAULT NULL,
+      advance_paid INTEGER DEFAULT 0
     )`);
 
     db.run(`CREATE TABLE IF NOT EXISTS purohit_posts (
@@ -420,6 +454,9 @@ function initializeDatabaseSQLite() {
     db.run(`ALTER TABLE purohit_bookings ADD COLUMN secure_deposit REAL DEFAULT 0`, (err) => {});
     db.run(`ALTER TABLE purohit_bookings ADD COLUMN ritual_mode TEXT DEFAULT 'Offline'`, (err) => {});
     db.run(`ALTER TABLE purohit_bookings ADD COLUMN google_meet_link TEXT`, (err) => {});
+    db.run(`ALTER TABLE purohit_bookings ADD COLUMN fixed_price REAL DEFAULT NULL`, (err) => {});
+    db.run(`ALTER TABLE purohit_bookings ADD COLUMN advance_amount REAL DEFAULT NULL`, (err) => {});
+    db.run(`ALTER TABLE purohit_bookings ADD COLUMN advance_paid INTEGER DEFAULT 0`, (err) => {});
     db.run(`ALTER TABLE queries ADD COLUMN is_private INTEGER DEFAULT 0`, (err) => {});
     db.run(`ALTER TABLE queries ADD COLUMN is_deleted INTEGER DEFAULT 0`, (err) => {});
     db.run(`ALTER TABLE queries ADD COLUMN deleted_by TEXT`, (err) => {});
@@ -454,6 +491,15 @@ function initializeDatabaseSQLite() {
     db.run(`ALTER TABLE purohits ADD COLUMN teaching_interest INTEGER DEFAULT 0`, (err) => {});
     db.run(`ALTER TABLE purohits ADD COLUMN teaching_specialization TEXT`, (err) => {});
     db.run(`ALTER TABLE purohits ADD COLUMN instructor_bio TEXT`, (err) => {});
+    db.run(`ALTER TABLE purohit_bookings ADD COLUMN muhurtham TEXT`, (err) => {});
+    db.run(`ALTER TABLE purohit_bookings ADD COLUMN convenience_fee REAL`, (err) => {});
+    db.run(`ALTER TABLE purohit_bookings ADD COLUMN convenience_fee_paid INTEGER DEFAULT 0`, (err) => {});
+    db.run(`ALTER TABLE purohit_bookings ADD COLUMN samagri_list TEXT`, (err) => {});
+    db.run(`ALTER TABLE purohit_bookings ADD COLUMN venue TEXT`, (err) => {});
+    db.run(`ALTER TABLE purohit_bookings ADD COLUMN child_samagri_id TEXT`, (err) => {});
+    db.run(`ALTER TABLE purohit_bookings ADD COLUMN parent_booking_id TEXT`, (err) => {});
+    db.run(`ALTER TABLE purohit_bookings ADD COLUMN delay_minutes INTEGER DEFAULT 0`, (err) => {});
+    db.run(`ALTER TABLE purohit_bookings ADD COLUMN emergency_handover INTEGER DEFAULT 0`, (err) => {});
 
     // SQLite Index creations for High-Concurrence Scalability
     db.run(`CREATE INDEX IF NOT EXISTS idx_users_email ON users(email)`);
@@ -769,6 +815,16 @@ async function initializeDatabaseMySQL() {
       await mysqlPool.query(`ALTER TABLE users ADD COLUMN communication_preferences TEXT`);
     } catch (e) {}
 
+    try { await mysqlPool.query(`ALTER TABLE purohit_bookings ADD COLUMN muhurtham VARCHAR(255)`); } catch (e) {}
+    try { await mysqlPool.query(`ALTER TABLE purohit_bookings ADD COLUMN convenience_fee DOUBLE`); } catch (e) {}
+    try { await mysqlPool.query(`ALTER TABLE purohit_bookings ADD COLUMN convenience_fee_paid INT DEFAULT 0`); } catch (e) {}
+    try { await mysqlPool.query(`ALTER TABLE purohit_bookings ADD COLUMN samagri_list TEXT`); } catch (e) {}
+    try { await mysqlPool.query(`ALTER TABLE purohit_bookings ADD COLUMN venue TEXT`); } catch (e) {}
+    try { await mysqlPool.query(`ALTER TABLE purohit_bookings ADD COLUMN child_samagri_id VARCHAR(255)`); } catch (e) {}
+    try { await mysqlPool.query(`ALTER TABLE purohit_bookings ADD COLUMN parent_booking_id VARCHAR(255)`); } catch (e) {}
+    try { await mysqlPool.query(`ALTER TABLE purohit_bookings ADD COLUMN delay_minutes INT DEFAULT 0`); } catch (e) {}
+    try { await mysqlPool.query(`ALTER TABLE purohit_bookings ADD COLUMN emergency_handover INT DEFAULT 0`); } catch (e) {}
+
     try { await mysqlPool.query(`ALTER TABLE purohits ADD COLUMN bio TEXT`); } catch (e) {}
     try { await mysqlPool.query(`ALTER TABLE purohits ADD COLUMN credentials TEXT`); } catch (e) {}
     try { await mysqlPool.query(`ALTER TABLE purohits ADD COLUMN portfolio_images TEXT`); } catch (e) {}
@@ -1040,12 +1096,15 @@ async function seedSettings() {
     const defaults = [
       { key: 'mfa_enforced', value: 'true' },
       { key: 'session_timeout', value: '24' },
-      { key: 'max_login_attempts', value: '5' }
+      { key: 'max_login_attempts', value: '5' },
+      { key: 'featured_occasion', value: 'Navaratri Special' },
+      { key: 'featured_priest_id', value: 'acharya_1' },
+      { key: 'featured_alert_message', value: 'Acharya Shri Ramakrishna Sharma is filling up fast for Maha Chandi Homas during Navaratri! Only 2 dates remaining. Book your auspicious slots now.' }
     ];
     for (const d of defaults) {
-      const existing = await dbGet("SELECT * FROM settings WHERE key = ?", [d.key]);
+      const existing = await dbGet("SELECT * FROM settings WHERE `key` = ?", [d.key]);
       if (!existing) {
-        await dbRun("INSERT INTO settings (key, value) VALUES (?, ?)", [d.key, d.value]);
+        await dbRun("INSERT INTO settings (`key`, value) VALUES (?, ?)", [d.key, d.value]);
       }
     }
     console.log('✦ Seeded security settings.');
@@ -1120,8 +1179,6 @@ async function seedUsers() {
       console.log('✦ 3 Location-based Admins seeded (Hyderabad, Bengaluru, Chennai).');
     }
 
-    // Delete old purohit users to avoid duplicates
-    await dbRun("DELETE FROM users WHERE role = 'purohit'");
     const passwordHash = await bcrypt.hash('admin123', 10);
     
     const purohitUsers = [
@@ -1133,10 +1190,19 @@ async function seedUsers() {
     ];
 
     for (const p of purohitUsers) {
-      await dbRun(
-        "INSERT INTO users (id, name, email, password_hash, role, phone, location) VALUES (?, ?, ?, ?, ?, ?, ?)",
-        [p.id, p.name, p.email, passwordHash, 'purohit', p.phone, p.location]
-      );
+      const existingUser = await dbGet("SELECT id FROM users WHERE id = ?", [p.id]);
+      if (!existingUser) {
+        try {
+          await dbRun(
+            "INSERT INTO users (id, name, email, password_hash, role, phone, location) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            [p.id, p.name, p.email, passwordHash, 'purohit', p.phone, p.location]
+          );
+        } catch (insertErr) {
+          if (!insertErr.message.includes('Duplicate entry') && !insertErr.message.includes('UNIQUE constraint failed')) {
+            throw insertErr;
+          }
+        }
+      }
     }
     console.log('✦ Seeded 5 Vetted Priests in users table.');
   } catch (err) {
@@ -1272,8 +1338,6 @@ async function seedProducts() {
 
 async function seedVedicSystem() {
   try {
-    // FORCE UPDATE GURUKULAM CLASSES TO ENSURE PREMIUM TRADITIONAL EPICS
-    await dbRun("DELETE FROM classes");
     const initialClasses = [
       {
         id: 'cls-1',
@@ -1327,16 +1391,22 @@ async function seedVedicSystem() {
       }
     ];
     for (const c of initialClasses) {
-      await dbRun(
-        "INSERT INTO classes (id, title, instructor_name, time, fee, image, description, video_url, status, proposer_name, proposer_location) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        [c.id, c.title, c.instructor_name, c.time, c.fee, c.image, c.description, c.video_url || null, 'approved', c.instructor_name, 'Hyderabad']
-      );
+      const existingClass = await dbGet("SELECT id FROM classes WHERE id = ?", [c.id]);
+      if (!existingClass) {
+        try {
+          await dbRun(
+            "INSERT INTO classes (id, title, instructor_name, time, fee, image, description, video_url, status, proposer_name, proposer_location) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            [c.id, c.title, c.instructor_name, c.time, c.fee, c.image, c.description, c.video_url || null, 'approved', c.instructor_name, 'Hyderabad']
+          );
+        } catch (insertErr) {
+          if (!insertErr.message.includes('Duplicate entry') && !insertErr.message.includes('UNIQUE constraint failed')) {
+            throw insertErr;
+          }
+        }
+      }
     }
     console.log('✦ Gurukulam Classes seeded successfully.');
 
-    // Seed vetted priests
-    await dbRun("DELETE FROM purohits");
-    
     const seededPurohits = [
       {
         id: 'acharya_1',
@@ -1431,11 +1501,20 @@ async function seedVedicSystem() {
     ];
 
     for (const p of seededPurohits) {
-      await dbRun(
-        `INSERT INTO purohits (id, name, specialization, rating, fee, image, location, bookings_count, bio, credentials, portfolio_images, email, phone, gov_id_type, gov_id_number, gov_id_image, is_verified, teaching_interest)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [p.id, p.name, p.specialization, p.rating, p.fee, p.image, p.location, p.bookings_count, p.bio, p.credentials, p.portfolio_images, p.email, p.phone, p.gov_id_type, p.gov_id_number, p.gov_id_image, 1, 1]
-      );
+      const existingPurohit = await dbGet("SELECT id FROM purohits WHERE id = ?", [p.id]);
+      if (!existingPurohit) {
+        try {
+          await dbRun(
+            `INSERT INTO purohits (id, name, specialization, rating, fee, image, location, bookings_count, bio, credentials, portfolio_images, email, phone, gov_id_type, gov_id_number, gov_id_image, is_verified, teaching_interest)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [p.id, p.name, p.specialization, p.rating, p.fee, p.image, p.location, p.bookings_count, p.bio, p.credentials, p.portfolio_images, p.email, p.phone, p.gov_id_type, p.gov_id_number, p.gov_id_image, 1, 1]
+          );
+        } catch (insertErr) {
+          if (!insertErr.message.includes('Duplicate entry') && !insertErr.message.includes('UNIQUE constraint failed')) {
+            throw insertErr;
+          }
+        }
+      }
     }
     console.log('✦ Seeded 5 Vetted Priests in purohits table.');
     await seedPurohitBookingsAndReviews();

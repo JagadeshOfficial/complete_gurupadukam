@@ -1,27 +1,15 @@
-// Production API Interceptor (CORS-Bypassing Direct Render Bridge)
-(function() {
-  const originalFetch = window.fetch;
-  window.fetch = async function(url, options) {
-    let requestUrl = '';
-    if (typeof url === 'string') {
-      requestUrl = url;
-    } else if (url && typeof url === 'object' && 'url' in url) {
-      requestUrl = url.url;
-    }
+const originalFetch = window.fetch;
+window.fetch = function (input, init) {
+  const apiUrl = import.meta.env.VITE_API_URL || 'https://gurupadukam.com';
+  const isVercelDashboard = apiUrl && (apiUrl.includes('vercel.com/projects') || apiUrl.includes('vercel.com/gurupadukam'));
+  
+  if (!import.meta.env.DEV && apiUrl && !isVercelDashboard && typeof input === 'string' && input.startsWith('/api')) {
+    const base = apiUrl.endsWith('/') ? apiUrl.slice(0, -1) : apiUrl;
+    return originalFetch(base + input, init);
+  }
+  return originalFetch(input, init);
+};
 
-    if (requestUrl.startsWith('/api') && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
-      const remoteBackendUrl = import.meta.env.VITE_API_URL || 'https://gurupadukam-com-backend.vercel.app';
-      const targetUrl = remoteBackendUrl + requestUrl;
-      if (typeof url === 'string') {
-        return originalFetch(targetUrl, options);
-      } else {
-        const newRequest = new Request(targetUrl, options || url);
-        return originalFetch(newRequest);
-      }
-    }
-    return originalFetch.apply(this, arguments);
-  };
-})();
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';

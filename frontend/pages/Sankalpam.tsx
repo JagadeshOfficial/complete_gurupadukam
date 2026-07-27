@@ -7,7 +7,7 @@ export const Sankalpam: React.FC = () => {
   const [familyMembers, setFamilyMembers] = useState('');
   const [location, setLocation] = useState('Hyderabad');
   const [occasion, setOccasion] = useState('Ganesh Pooja');
-  const [selectedDate, setSelectedDate] = useState('2026-05-25');
+  const [selectedDate, setSelectedDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [selectedTime, setSelectedTime] = useState('09:00');
   const [sankalpaResult, setSankalpaResult] = useState<any>(null);
   const [copied, setCopied] = useState(false);

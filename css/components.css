@@ -1,0 +1,177 @@
+/* ============================================================
+   GURUPADUKAM — ADDITIONAL STYLING FOR DYNAMIC SWAP, NESTED
+   MARKETPLACE, QR PROFILES & MATRIX QUOTATION COMPARISON
+   ============================================================ */
+
+/* ── NESTED MARKETPLACE LAYOUT ────────────────────────────── */
+.market-nav-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-4);
+}
+
+.market-nav-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: var(--sp-3) var(--sp-2);
+  background: var(--bg-card);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-lg);
+  cursor: pointer;
+  transition: all var(--dur-normal) var(--ease-spring);
+  text-align: center;
+}
+.market-nav-btn.active {
+  border-color: var(--gold);
+  background: var(--gold-pale);
+  box-shadow: var(--shadow-sm);
+}
+.market-nav-btn span { font-size: 1.5rem; }
+.market-nav-label { font-size: 10px; font-weight: 600; color: var(--text-primary); }
+
+.market-subcategories {
+  display: flex;
+  gap: var(--sp-2);
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin-bottom: var(--sp-4);
+}
+.market-subcategories::-webkit-scrollbar { display: none; }
+
+.market-sub-chip {
+  padding: 6px 14px;
+  background: var(--ivory-deep);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all var(--dur-fast);
+}
+.market-sub-chip.active {
+  background: var(--gold-deep);
+  color: white;
+  border-color: var(--gold-deep);
+}
+
+.market-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--sp-3);
+}
+
+/* ── DYNAMIC SWAP BROADCAST ────────────────────────────────── */
+.swap-alert-banner {
+  background: linear-gradient(135deg, #FFF3CC 0%, #FFE89E 100%);
+  border: 1.5px dashed var(--gold);
+  border-radius: var(--radius-xl);
+  padding: var(--sp-4);
+  position: relative;
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+  animation: float 4s ease-in-out infinite;
+}
+
+.radar-dot {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 10px;
+  height: 10px;
+  background: var(--saffron);
+  border-radius: 50%;
+  animation: pulse-gold 1.5s infinite;
+}
+
+/* ── QUOTATION COMPARISON MATRIX ────────────────────────────── */
+.quote-comparison-matrix {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: var(--sp-3);
+  font-size: var(--text-xs);
+  background: var(--bg-card);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+}
+
+.quote-comparison-matrix th {
+  background: var(--brown);
+  color: var(--ivory);
+  padding: 10px;
+  text-align: left;
+  font-weight: 600;
+}
+
+.quote-comparison-matrix td {
+  padding: 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.quote-comparison-matrix tr:last-child td { border: none; }
+.quote-comparison-matrix tr.selected { background: var(--gold-pale); }
+
+/* ── MODALS & SHARING OVERLAYS ──────────────────────────────── */
+.share-modal {
+  text-align: center;
+  padding: var(--sp-6) var(--sp-5);
+}
+
+.qr-code-placeholder {
+  width: 160px;
+  height: 160px;
+  background: white;
+  border: 4px solid var(--ivory-mid);
+  border-radius: var(--radius-lg);
+  margin: var(--sp-5) auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.qr-logo-overlay {
+  position: absolute;
+  width: 32px;
+  height: 32px;
+  background: var(--gold);
+  border-radius: 50%;
+  color: white;
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.share-link-input {
+  display: flex;
+  gap: var(--sp-2);
+  margin-top: var(--sp-4);
+}
+
+/* Detailed Booking Grid Card */
+.booking-detail-card {
+  border: 1.5px solid var(--border-gold);
+  border-radius: var(--radius-xl);
+  background: var(--bg-card);
+  overflow: hidden;
+}
+
+.map-placeholder {
+  height: 140px;
+  background: #EAE6DF;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+.map-pin {
+  font-size: 2.2rem;
+  animation: float 2.5s infinite;
+}

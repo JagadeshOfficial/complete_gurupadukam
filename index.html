@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>GuruPadukam — India's Trusted Spiritual Services Platform</title>
+  <meta name="description" content="Complete digital ecosystem for Sanatana Dharma services connecting Devotees with verified Purohits and Merchants.">
+  
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#C8960C">
+  
+  <!-- CSS Stylesheets -->
+  <link rel="stylesheet" href="css/design-system.css">
+  <link rel="stylesheet" href="css/animations.css">
+  <link rel="stylesheet" href="css/components.css">
+</head>
+<body>
+
+  <div id="app-root">
+
+    <!-- TOAST NOTIFICATION STACK -->
+    <div id="toast-container"></div>
+
+    <!-- ── SCREEN 1: SPLASH SCREEN ─────────────────────────── -->
+    <div id="screen-splash" class="screen active">
+      <div class="splash-logo-wrap">
+        <div class="splash-om">🕉️</div>
+        <h1 class="splash-brand">GuruPadukam</h1>
+        <p class="splash-tagline" data-i18n="tagline">India's Trusted Spiritual Services Platform</p>
+        <div class="splash-progress">
+          <div class="progress-bar">
+            <div class="progress-fill" style="width: 100%; animation: progress-fill 2s linear;"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── SCREEN 2: MULTILINGUAL SELECTION (18+ SUPPORTED) ────────────────── -->
+    <div id="screen-language" class="screen">
+      <div class="screen-content p-5">
+        <div class="section-header mt-8">
+          <h2 class="text-serif text-2xl font-bold" data-i18n="selectLanguage">Select Language</h2>
+        </div>
+        <p class="text-xs text-muted mb-4">Choose your preferred Indian language (18+ supported) for high-quality, culturally respectful translations across notifications, forms, and services.</p>
+        
+        <div class="language-grid">
+          <div class="lang-card" onclick="selectLanguageAndContinue('en')">
+            <span class="lang-native">English</span>
+            <span class="lang-english">English</span>
+          </div>
+          <div class="lang-card" onclick="selectLanguageAndContinue('te')">
+            <span class="lang-native">తెలుగు</span>
+            <span class="lang-english">Telugu</span>
+          </div>
+          <div class="lang-card" onclick="selectLanguageAndContinue('hi')">
+            <span class="lang-native">हिन्दी</span>
+            <span class="lang-english">Hindi</span>
+          </div>
+          <div class="lang-card" onclick="selectLanguageAndContinue('ta')">
+            <span class="lang-native">தமிழ்</span>
+            <span class="lang-english">Tamil</span>
+          </div>
+          <div class="lang-card" onclick="selectLanguageAndContinue('kn')">
+            <span class="lang-native">ಕನ್ನಡ</span>
+            <span class="lang-english">Kannada</span>
+          </div>
+          <div class="lang-card" onclick="selectLanguageAndContinue('ml')">
+            <span class="lang-native">മലയാളം</span>
+            <span class="lang-english">Malayalam</span>
+          </div>
+          <div class="lang-card" onclick="selectLanguageAndContinue('mr')">
+            <span class="lang-native">मराठी</span>
+            <span class="lang-english">Marathi</span>
+          </div>
+          <div class="lang-card" onclick="selectLanguageAndContinue('gu')">
+            <span class="lang-native">ગુજરાતી</span>
+            <span class="lang-english">Gujarati</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── SCREEN 3: ROLE SELECTION ────────────────────────── -->
+    <div id="screen-role" class="screen">
+      <div class="screen-content">
+        <div class="role-hero">
+          <span class="role-om">🕉️</span>
+          <h2 class="text-serif font-bold" data-i18n="selectRole">Select Your Profile</h2>
+          <p class="text-sm text-muted mt-2">Choose your pathway in GuruPadukam's ecosystem</p>
+        </div>
+
+        <div class="role-cards">
+          <!-- DEVOTEE CARD -->
+          <div class="role-card role-card-devotee hover-lift" onclick="selectRoleAndContinue('devotee')">
+            <span class="role-icon">🙏</span>
+            <div class="role-info">
+              <h3 class="role-title text-primary" data-i18n="roleDevoteeTitle">I am a Devotee</h3>
+              <p class="role-subtitle text-secondary" data-i18n="roleDevoteeDesc">Book verified Purohits, order pooja materials, and access spiritual guidance.</p>
+            </div>
+            <span class="role-arrow">➔</span>
+          </div>
+
+          <!-- PUROHIT CARD -->
+          <div class="role-card role-card-purohit hover-lift" onclick="selectRoleAndContinue('purohit')">
+            <span class="role-icon text-white">🕉️</span>
+            <div class="role-info">
+              <h3 class="role-title text-white" data-i18n="rolePurohitTitle">I am a Purohit</h3>
+              <p class="role-subtitle" style="color: rgba(255,255,255,0.75);" data-i18n="rolePurohitDesc">Manage bookings, register services, get direct settlements, and grow your digital presence.</p>
+            </div>
+            <span class="role-arrow text-white">➔</span>
+          </div>
+
+          <!-- MERCHANT CARD -->
+          <div class="role-card role-card-devotee hover-lift" onclick="selectRoleAndContinue('merchant')">
+            <span class="role-icon">🏪</span>
+            <div class="role-info">
+              <h3 class="role-title text-primary" data-i18n="roleMerchantTitle">I am a Vendor / Partner</h3>
+              <p class="role-subtitle text-secondary" data-i18n="roleMerchantDesc">Supply pooja items, flowers, music, decoration, or prasadam.</p>
+            </div>
+            <span class="role-arrow">➔</span>
+          </div>
+
+          <!-- ADMIN BYPASS -->
+          <div style="text-align: center; margin-top: var(--sp-4);">
+            <button class="btn btn-ghost btn-sm" onclick="selectRoleAndContinue('admin')">➔ Access Admin Dashboard</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── SCREEN 4: LOGIN / SIGNUP ────────────────────────── -->
+    <div id="screen-auth-login" class="screen">
+      <div class="auth-header">
+        <button class="auth-back" onclick="goBack()">← <span data-i18n="back">Back</span></button>
+        <h2 class="auth-hero-text" id="auth-role-title" data-i18n="loginTitle">Welcome back</h2>
+        <p class="auth-subtitle" data-i18n="loginSubtitle">Sign in to access your spiritual sanctuary</p>
+      </div>
+
+      <div class="auth-body">
+        <!-- PHONE LOGIN INTERFACE -->
+        <div id="phone-login-view" class="w-full">
+          <form onsubmit="handlePhoneLoginSubmit(event)">
+            <div class="input-group mb-4">
+              <label class="input-label" data-i18n="phoneLabel">Phone Number</label>
+              <div class="phone-input-wrap">
+                <div class="country-code">🇮🇳 +91</div>
+                <input type="tel" id="phone-input-field" class="input" placeholder="Enter 10-digit mobile number" required pattern="[0-9]{10}">
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary btn-full btn-lg" data-i18n="sendOTP">Send OTP Verification</button>
+          </form>
+        </div>
+
+        <!-- OTP VERIFICATION OVERLAY MOCK -->
+        <div id="otp-verification-view" class="w-full hidden">
+          <div class="input-group mb-4 text-center">
+            <label class="input-label mb-2" data-i18n="verifyOTP">Verify OTP</label>
+            <p class="text-xs text-muted mb-4" data-i18n="otpSent">An OTP has been sent to your mobile number.</p>
+            <div class="otp-inputs">
+              <input type="text" maxlength="1" class="otp-input filled" value="1">
+              <input type="text" maxlength="1" class="otp-input filled" value="0">
+              <input type="text" maxlength="1" class="otp-input filled" value="0">
+              <input type="text" maxlength="1" class="otp-input filled" value="8">
+            </div>
+          </div>
+          <button class="btn btn-primary btn-full btn-lg" onclick="verifyOTPAndLogin()" data-i18n="confirm">Confirm</button>
+        </div>
+
+        <div class="divider my-4"><span data-i18n="orLoginWith">or authenticate via</span></div>
+
+        <!-- SOCIAL / BIOMETRIC AUTH -->
+        <div class="flex flex-col gap-2">
+          <button class="auth-social-btn" onclick="selectGoogleAuth()">
+            <span>🌐</span> <span data-i18n="googleLogin">Continue with Google</span>
+          </button>
+          <button class="auth-social-btn" onclick="selectPasskeyAuth()">
+            <span>🔑</span> <span data-i18n="passkeyLogin">Login with Passkey / FaceID</span>
+          </button>
+        </div>
+      </div>
+    </div>
+    <!-- ── SCREEN 5: DEVOTEE HOME DASHBOARD ────────────────── -->
+    <div id="screen-devotee-home" class="screen screen-padded">
+      <!-- TOP BAR -->
+      <div class="top-bar">
+        <div>
+          <p class="home-greeting">Namaste, Devotee 🙏</p>
+          <span class="home-location">📍 Mylapore, Chennai • ▾</span>
+        </div>
+        <button class="btn btn-icon btn-ghost" onclick="toggleTheme()">🌓</button>
+      </div>
+
+      <div class="screen-content">
+        <!-- IMMERSIVE VIDEO WRAPPER FOR GANGA -->
+        <div style="position: relative; height: 160px; overflow: hidden; border-radius: var(--radius-xl); margin: var(--sp-4);">
+          <video autoplay loop muted playsinline style="width: 100%; height: 100%; object-fit: cover; opacity: 0.7;">
+            <source src="https://assets.mixkit.co/videos/preview/mixkit-waves-on-the-ganges-river-in-india-43015-large.mp4" type="video/mp4">
+          </video>
+          <div style="position: absolute; inset: 0; background: linear-gradient(to bottom, transparent, rgba(0,0,0,0.7)); display: flex; flex-direction: column; justify-content: flex-end; padding: var(--sp-3); color: white; text-align: left;">
+            <h4 class="text-serif font-bold text-lg" style="color: #FDFAF4; margin: 0;">Ganga Aarti & Devotion</h4>
+            <p class="text-xs" style="color: rgba(255,255,255,0.8); margin: 0;">Streaming Live from Haridwar Peetham</p>
+          </div>
+        </div>
+
+        <!-- PANCHANGAM STRIP -->
+        <div class="panchang-strip">
+          <div class="panchang-item">
+            <span class="panchang-label">Shravan</span>
+            <span class="panchang-value">Pournami</span>
+          </div>
+          <div class="panchang-item">
+            <span class="panchang-label">Rahu Kaal</span>
+            <span class="panchang-value">7:30-9:00</span>
+          </div>
+          <div class="panchang-item">
+            <span class="panchang-label">Yamagandam</span>
+            <span class="panchang-value">10:30-12:00</span>
+          </div>
+          <div class="panchang-item">
+            <span class="panchang-label">Nakshatra</span>
+            <span class="panchang-value">Shravana</span>
+          </div>
+        </div>
+
+        <!-- LOCAL / REGIONAL FESTIVALS WIDGET -->
+        <div class="section" style="padding-top: var(--sp-2); padding-bottom: 0;">
+          <div class="section-header" style="margin-bottom: var(--sp-3);">
+            <h3 class="section-title">Festivals & Muhurthams</h3>
+            <select onchange="showToast('Location festivals updated', 'info')" style="padding: 4px 8px; border-radius: var(--radius-full); font-size: 10px; font-weight: bold; background: var(--ivory-deep); border: 1px solid var(--border); color: var(--text-primary);">
+              <option>Hyderabad / Telangana</option>
+              <option>Chennai / Tamil Nadu</option>
+              <option>Varanasi / Uttar Pradesh</option>
+            </select>
+          </div>
+
+          <div style="background: var(--bg-card); border-radius: var(--radius-xl); border: 1px solid var(--border); padding: var(--sp-4); margin-bottom: var(--sp-4); text-align: left;">
+            <div style="display: flex; gap: var(--sp-2); align-items: center; margin-bottom: var(--sp-2);">
+              <span class="badge badge-saffron">Regional</span>
+              <span class="text-xs font-semibold text-primary">Bonalu & Ashada Masa Pujas</span>
+            </div>
+            <p class="text-xs text-secondary" style="margin: 0;">Auspicious local prayers offered to Goddess Mahankali.</p>
+          </div>
+
+          <div style="background: var(--bg-card); border-radius: var(--radius-xl); border: 1px solid var(--border); padding: var(--sp-4); margin-bottom: var(--sp-4); text-align: left;">
+            <div style="display: flex; gap: var(--sp-2); align-items: center; margin-bottom: var(--sp-2);">
+              <span class="badge badge-gold">Active Timeline</span>
+              <span class="text-xs font-semibold text-primary">Krishna River Pushkaram</span>
+            </div>
+            <p class="text-xs text-secondary" style="margin: 0;">Sacred bathing once in 12 years along the Krishna riverbanks.</p>
+          </div>
+        </div>
+
+        <!-- DEEP SPIRITUAL MARKETPLACE -->
+        <div class="section" style="padding-top: 0;">
+          <div class="section-header">
+            <h3 class="section-title">Deep Spiritual Marketplace</h3>
+          </div>
+
+          <!-- Master category classification -->
+          <div class="market-nav-grid mb-4">
+            <div class="market-nav-btn active" onclick="switchMarketCategory('samagri')">
+              <span>🌸</span>
+              <span class="market-nav-label">Samagri</span>
+            </div>
+            <div class="market-nav-btn" onclick="switchMarketCategory('gifting')">
+              <span>🪙</span>
+              <span class="market-nav-label">Gifting</span>
+            </div>
+            <div class="market-nav-btn" onclick="switchMarketCategory('flowers')">
+              <span>🌿</span>
+              <span class="market-nav-label">Flowers</span>
+            </div>
+            <div class="market-nav-btn" onclick="switchMarketCategory('nadaswaram')">
+              <span>🎺</span>
+              <span class="market-nav-label">Nadaswaram</span>
+            </div>
+          </div>
+
+          <!-- Dynamic Nested Level 2 Chips -->
+          <div class="market-subcategories" id="market-subcategories-container">
+            <!-- Populated dynamically by devotee.js -->
+            <span class="market-sub-chip active">All</span>
+            <span class="market-sub-chip">Standard Pooja Kits</span>
+            <span class="market-sub-chip">Homam Wood</span>
+          </div>
+
+          <!-- Category Products -->
+          <div class="market-grid mb-6" id="market-items-grid">
+            <!-- Loaded on load -->
+          </div>
+
+          <!-- ACTIVE BOOKING SHADOW SUMMARY -->
+          <div class="card card-p-sm mb-4 pointer" onclick="renderDetailedBookingModal('GP-BKG-8830')">
+            <div class="flex justify-between items-center">
+              <div>
+                <span class="badge badge-success">Upcoming Ceremony</span>
+                <h4 class="font-bold text-sm mt-1">Griha Pravesham (House Warming)</h4>
+                <p class="text-xs text-muted">Pandit Suryaprakash Sharma • ID: GP-BKG-8830</p>
+              </div>
+              <span class="text-gold font-bold">→</span>
+            </div>
+          </div>
+
+          <!-- FEATURED PUROHITS -->
+          <div class="section-header">
+            <h3 class="section-title" data-i18n="featuredPurohits">Experienced Purohits Nearby</h3>
+          </div>
+
+          <div id="featured-purohits-container" class="flex flex-col gap-3">
+            <div style="text-align: center; padding: 20px 0;">
+              <button class="btn btn-outline-gold" onclick="renderDevoteeHome(); switchMarketCategory('samagri')">Load Recommended Purohits</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── SCREEN 6: DEVOTEE PROFILE DETAIL ────────────────── -->
+    <div id="screen-devotee-profile-detail" class="screen">
+      <div class="profile-hero">
+        <button class="profile-back-btn" onclick="goBack()">←</button>
+        <div class="profile-hero-overlay"></div>
+        <div class="profile-hero-content">
+          <div class="profile-avatar-wrap">
+            <div class="profile-avatar avatar" id="p-prof-avatar">S</div>
+          </div>
+          <h2 class="profile-name" id="p-prof-name">Pandit Suryaprakash</h2>
+          <p class="profile-spec" id="p-prof-spec">Rigveda Specialist</p>
+        </div>
+      </div>
+
+      <div class="screen-content">
+        <div class="profile-tabs">
+          <span class="profile-tab active">Overview</span>
+          <span class="profile-tab">Gallery & Certificates</span>
+          <span class="profile-tab">Reviews</span>
+        </div>
+
+        <div class="section">
+          <div class="flex justify-between items-center mb-4">
+            <h3 class="text-serif font-bold">About / Biography</h3>
+            <!-- Share profile link/QR -->
+            <button class="btn btn-outline-gold btn-sm" onclick="openShareProfileModal(state.selectedPurohit?.id || 'sharma-123')">📤 Share Profile</button>
+          </div>
+          <p class="text-sm text-secondary mb-4">Highly disciplined Purohit with over 15 years of experience in Vedic chanting, performing Homams, and conducting traditional Hindu household ceremonies with complete adherence to Shastras.</p>
+
+          <div class="grid-2 mb-4">
+            <div class="stat-card">
+              <span class="stat-value" id="p-prof-exp">15+</span>
+              <span class="stat-label">Years Exp</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-value">4.9 ★</span>
+              <span class="stat-label">140+ Devotees</span>
+            </div>
+          </div>
+
+          <div class="card card-p-sm mb-4">
+            <h4 class="font-bold mb-2">Qualifications & Service Metadata</h4>
+            <p class="text-xs text-secondary">🗣️ Languages: <span id="p-prof-langs">English, Hindi, Sanskrit</span></p>
+            <p class="text-xs text-secondary mt-1">📍 Travel Radius: Up to 15 Kilometers</p>
+          </div>
+
+          <div class="flex justify-between items-center mt-6">
+            <div>
+              <span class="text-xs text-muted">Standard Fee</span>
+              <h3 class="text-serif font-bold text-gold" id="p-prof-charges">₹5,100</h3>
+            </div>
+            <button class="btn btn-primary btn-lg" onclick="startBookingFlow()">Book Pooja Slot</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── SCREEN 7: DEVOTEE BOOKING WIZARD ────────────────── -->
+    <div id="screen-devotee-booking-wizard" class="screen">
+      <div class="top-bar">
+        <button class="auth-back" onclick="goBack()" style="margin: 0;">← Cancel</button>
+        <span class="top-bar-title">Book Slot</span>
+        <div style="width: 30px;"></div>
+      </div>
+
+      <!-- PROGRESS TRACKER -->
+      <div class="wizard-progress">
+        <div class="wizard-step-row">
+          <div class="wizard-step-node booking-progress-step active">1</div>
+          <div class="wizard-step-line"><div class="fill"></div></div>
+          <div class="wizard-step-node booking-progress-step">2</div>
+          <div class="wizard-step-line"><div class="fill"></div></div>
+          <div class="wizard-step-node booking-progress-step">3</div>
+          <div class="wizard-step-line"><div class="fill"></div></div>
+          <div class="wizard-step-node booking-progress-step">4</div>
+        </div>
+      </div>
+
+      <div class="screen-content">
+        <!-- STEP 1: SELECT RITUAL -->
+        <div class="booking-step-content" id="booking-step-1">
+          <h3 class="booking-step-title">Select Pooja Ceremony</h3>
+          <p class="booking-step-sub">Select the primary service offering you wish to schedule.</p>
+          
+          <div class="pooja-chip selected" onclick="selectPoojaItem(this)">
+            <span class="icon">🏠</span>
+            <div class="flex-1">
+              <span class="font-bold block text-sm">Griha Pravesh Pooja</span>
+              <span class="text-xs text-muted">Auspicious housewarming ritual (3.5 hours)</span>
+            </div>
+            <span class="pooja-check font-bold">✓</span>
+          </div>
+
+          <button class="btn btn-primary btn-full btn-lg mt-6" onclick="nextBookingStep()">Continue</button>
+        </div>
+
+        <!-- STEP 2: AUSPICIOUS DATE PICKER -->
+        <div class="booking-step-content hidden" id="booking-step-2">
+          <h3 class="booking-step-title">Select Auspicious Slot</h3>
+          <p class="booking-step-sub">Dotted slots indicate highly auspicious Muhurthams based on the Panchangam.</p>
+
+          <div class="date-grid" id="booking-calendar-dates">
+            <!-- Calendar cells generated via javascript -->
+          </div>
+          
+          <button class="btn btn-primary btn-full btn-lg mt-6" onclick="initPanchangamCalendar(); nextBookingStep();">Configure Panchangam & Proceed</button>
+        </div>
+
+        <!-- STEP 3: COMPARISON ENGINE FOR VENDORS -->
+        <div class="booking-step-content hidden" id="booking-step-3">
+          <h3 class="booking-step-title" data-i18n="compareQuotes">Compare Quotations</h3>
+          <p class="booking-step-sub">Real-time side-by-side bids from verified local partners for your pooja checklist.</p>
+
+          <div id="quotes-matrix-element">
+            <!-- Render comparison matrix -->
+          </div>
+
+          <button class="btn btn-primary btn-full btn-lg mt-6" onclick="nextBookingStep()">Accept Best Quote & Proceed</button>
+        </div>
+
+        <!-- STEP 4: PAYMENT OPTIONS -->
+        <div class="booking-step-content hidden" id="booking-step-4">
+          <h3 class="booking-step-title">Secure Check-Out</h3>
+          <p class="booking-step-sub">Funds are kept securely in escrow and released post-ceremony.</p>
+
+          <div class="payment-methods">
+            <div class="payment-method selected">
+              <div class="payment-icon">📱</div>
+              <div class="flex-1">
+                <span class="font-bold block text-sm">UPI (BHIM, PhonePe, GooglePay)</span>
+                <span class="text-xs text-muted">Instant account settlement</span>
+              </div>
+            </div>
+          </div>
+
+          <button class="btn btn-primary btn-full btn-lg mt-8 animate-pulse-gold" onclick="nextBookingStep()">Verify & Pay</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── SCREEN 8: ORDER TRACKING ────────────────────────── -->
+    <div id="screen-devotee-order-tracking" class="screen">
+      <div class="tracking-header">
+        <h2 class="text-serif font-bold text-white text-2xl">Ritual Order Tracker</h2>
+        <p class="text-xs text-muted" style="color: rgba(255,255,255,0.7) !important;">Order: GP-893021 • Active Escrow</p>
+      </div>
+
+      <div class="screen-content">
+        <div class="tracking-timeline">
+          <div class="tracking-step done">
+            <div class="tracking-dot">✔</div>
+            <div>
+              <h4 class="font-bold text-sm">Booking Confirmed</h4>
+              <p class="text-xs text-muted">Purohit Suryaprakash assigned.</p>
+            </div>
+          </div>
+
+          <div class="tracking-step active">
+            <div class="tracking-dot">🛵</div>
+            <div>
+              <h4 class="font-bold text-sm">Pooja Materials Dispatched</h4>
+              <p class="text-xs text-muted">On the way via Sri Sai Pooja Stores</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="section text-center">
+          <button class="btn btn-secondary" onclick="router.navigate('screen-devotee-home')">Return Home</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── SCREEN 9: AI SPIRITUAL ASSISTANT ────────────────── -->
+    <div id="screen-devotee-ai-chat" class="screen screen-padded">
+      <div class="ai-header">
+        <div class="ai-icon">🕉️</div>
+        <h2 class="ai-name" data-i18n="aiAssistantTitle">AI Spiritual Assistant</h2>
+        <p class="ai-subtitle" data-i18n="aiAssistantSubtitle">Ask about scriptures, muhurthams, or rituals</p>
+      </div>
+
+      <div class="chat-messages" id="chat-messages-container">
+        <div class="chat-bubble bubble-ai" data-i18n="aiDefaultGreeting">
+          Namaste! I am your GuruPadukam spiritual companion. How may I guide your spiritual path today?
+        </div>
+      </div>
+
+      <div class="chat-suggestions">
+        <span class="suggestion-chip" onclick="selectSuggestionPrompt('Which pooja should I perform for family peace?')">Which pooja should I perform?</span>
+      </div>
+
+      <div class="chat-input-bar">
+        <input type="text" id="ai-chat-input-field" class="chat-input" placeholder="Ask anything about Sanatana Dharma..." data-i18n="aiPlaceholder">
+        <button class="chat-send" onclick="sendAIChatMessage()">➔</button>
+      </div>
+    </div>
+
+    <!-- ── SCREEN 10: CALENDAR / PANCHANGAM ────────────────── -->
+    <div id="screen-devotee-calendar" class="screen screen-padded">
+      <div class="cal-header">
+        <h2 class="text-serif text-2xl font-bold">Panchangam Calendar</h2>
+        <p class="text-xs">Auspicious Dates & Lunar Cycles</p>
+      </div>
+
+      <div class="screen-content">
+        <div class="cal-grid" id="calendar-grid-container">
+          <!-- Populated by calendar.js -->
+        </div>
+
+        <div class="section">
+          <button class="btn btn-primary btn-full" onclick="initPanchangamCalendar()">Load July 2026 Calendar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── SCREEN 11: PUROHIT DASHBOARD (DYNAMIC SWAPPING BOARD) ────────────────────── -->
+    <div id="screen-purohit-dashboard" class="screen screen-padded">
+      <div class="purohit-dash-hero">
+        <span class="badge badge-gold mb-2">Verified Gold Purohit • GP-PUR-7731</span>
+        <h2 class="text-serif text-white font-bold text-3xl">Pandit Suryaprakash</h2>
+        <p class="text-xs text-muted" style="color: rgba(255,255,255,0.7) !important;">Active Status: Available</p>
+      </div>
+
+      <div class="screen-content p-4">
+        <!-- Live Swap requests from nearby Purohits -->
+        <h3 class="section-title mb-3" data-i18n="swapBroadcast">Swap / Emergency Broadcast</h3>
+        <div id="purohit-swap-board-container" class="mb-4">
+          <!-- Loaded dynamically -->
+          <div class="text-center p-3">
+            <button class="btn btn-outline-gold btn-sm" onclick="renderSwapBoard()">Check Nearby Swap Radar</button>
+          </div>
+        </div>
+
+        <h3 class="section-title mb-3">Your Booked Ceremonies</h3>
+        <div class="booking-list-item hover-lift">
+          <div class="booking-time-badge">
+            <span class="booking-time-day">Mon</span>
+            <span class="booking-time-num">13</span>
+          </div>
+          <div class="flex-1">
+            <h4 class="font-bold">Griha Pravesh Pooja</h4>
+            <p class="text-xs text-muted">Devotee: Rajesh Kumar • ID: GP-DEV-1008</p>
+            
+            <div class="flex gap-2 mt-3">
+              <button class="btn btn-outline-gold btn-sm flex-1" onclick="broadcastSwapOffer('GP-BKG-8830')">🚨 Request Emergency Swap</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Placeholder for Swap Alert State -->
+        <div id="swap-broadcast-container" class="hidden mt-3"></div>
+      </div>
+    </div>
+
+    <!-- ── SCREEN 12: PUROHIT REGISTRATION WIZARD ──────────── -->
+    <div id="screen-purohit-onboarding" class="screen">
+      <div class="top-bar">
+        <button class="auth-back" onclick="goBack()" style="margin:0;">← Cancel</button>
+        <span class="top-bar-title" data-i18n="purohitRegTitle">Purohit Registration</span>
+        <div style="width: 30px;"></div>
+      </div>
+
+      <!-- PROGRESS TRACKER -->
+      <div class="wizard-progress">
+        <div class="wizard-step-row">
+          <div class="wizard-step-node p-wizard-node active">1</div>
+          <div class="wizard-step-line"><div class="fill"></div></div>
+          <div class="wizard-step-node p-wizard-node">2</div>
+          <div class="wizard-step-line"><div class="fill"></div></div>
+          <div class="wizard-step-node p-wizard-node">3</div>
+          <div class="wizard-step-line"><div class="fill"></div></div>
+          <div class="wizard-step-node p-wizard-node">4</div>
+        </div>
+      </div>
+
+      <div class="screen-content p-5">
+        <!-- STEP 1 -->
+        <div class="purohit-reg-step" id="p-reg-step-1">
+          <h3 class="booking-step-title" data-i18n="personalDetails">Personal Details</h3>
+          <div class="flex flex-col gap-4 mt-4">
+            <div class="input-group">
+              <label class="input-label">Full Name</label>
+              <input type="text" class="input" placeholder="Pandit Name">
+            </div>
+          </div>
+          <button class="btn btn-primary btn-full btn-lg mt-8" onclick="initPurohitRegStep(2)">Continue</button>
+        </div>
+
+        <!-- STEP 2 -->
+        <div class="purohit-reg-step hidden" id="p-reg-step-2">
+          <h3 class="booking-step-title" data-i18n="vedicKnowledge">Vedic & Agama Specialization</h3>
+          <button class="btn btn-primary btn-full btn-lg mt-8" onclick="initPurohitRegStep(3)">Continue</button>
+        </div>
+
+        <!-- STEP 3 -->
+        <div class="purohit-reg-step hidden" id="p-reg-step-3">
+          <h3 class="booking-step-title" data-i18n="documentsUpload">KYC & Verification Documents</h3>
+          <button class="btn btn-primary btn-full btn-lg mt-8" onclick="initPurohitRegStep(4)">Continue</button>
+        </div>
+
+        <!-- STEP 4 -->
+        <div class="purohit-reg-step hidden" id="p-reg-step-4">
+          <h3 class="booking-step-title" data-i18n="settlementDetails">Bank & UPI Details</h3>
+          <button class="btn btn-primary btn-full btn-lg mt-8" onclick="nextPurohitRegStep()">Submit Profile</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── SCREEN 13: MERCHANT DASHBOARD ───────────────────── -->
+    <div id="screen-merchant-dashboard" class="screen screen-padded">
+      <div class="top-bar">
+        <span class="top-bar-title" data-i18n="merchantDashboard">Merchant Dashboard</span>
+        <button class="btn btn-icon btn-ghost" onclick="toggleTheme()">🌓</button>
+      </div>
+
+      <div class="screen-content p-5">
+        <h3 class="section-title mb-4" data-i18n="liveQuotes">RFQ Quote Requests</h3>
+        <div id="merchant-rfq-container"></div>
+        <button class="btn btn-primary btn-full mt-4" onclick="renderMerchantRFQs()">Refresh Live RFQs</button>
+      </div>
+    </div>
+
+    <!-- ── SCREEN 14: ADMIN CONSOLE ────────────────────────── -->
+    <div id="screen-admin-dashboard" class="screen">
+      <div class="top-bar">
+        <span class="top-bar-title">Admin Console</span>
+        <button class="btn btn-ghost" onclick="router.navigate('screen-role')">Exit</button>
+      </div>
+
+      <div class="screen-content p-5">
+        <h3 class="section-title mb-4">Pending Approvals</h3>
+        <div id="admin-approval-queue"></div>
+        <button class="btn btn-primary btn-full mt-4" onclick="renderAdminAppQueue()">Check Verification Backlog</button>
+      </div>
+    </div>
+
+    <!-- ── BOTTOM NAVIGATION CONTAINER ─────────────────────── -->
+    <div class="bottom-nav hidden" id="devotee-bottom-nav">
+      <div class="nav-item active" onclick="router.navigate('screen-devotee-home')">
+        <span class="nav-icon">🏠</span>
+        <span class="nav-label">Home</span>
+      </div>
+      <div class="nav-item" onclick="router.navigate('screen-devotee-calendar')">
+        <span class="nav-icon">📅</span>
+        <span class="nav-label">Panchangam</span>
+      </div>
+      <div class="nav-item" onclick="router.navigate('screen-devotee-ai-chat')">
+        <span class="nav-icon">🕉️</span>
+        <span class="nav-label">AI Guru</span>
+      </div>
+      <div class="nav-item" onclick="router.navigate('screen-role')">
+        <span class="nav-icon">👤</span>
+        <span class="nav-label">Exit Role</span>
+      </div>
+    </div>
+
+    <div class="bottom-nav hidden" id="purohit-bottom-nav">
+      <div class="nav-item active" onclick="router.navigate('screen-purohit-dashboard')">
+        <span class="nav-icon">🕉️</span>
+        <span class="nav-label">Dashboard</span>
+      </div>
+      <div class="nav-item" onclick="router.navigate('screen-role')">
+        <span class="nav-icon">👤</span>
+        <span class="nav-label">Exit</span>
+      </div>
+    </div>
+
+    <div class="bottom-nav hidden" id="merchant-bottom-nav">
+      <div class="nav-item active" onclick="router.navigate('screen-merchant-dashboard')">
+        <span class="nav-icon">🏪</span>
+        <span class="nav-label">RFQs</span>
+      </div>
+      <div class="nav-item" onclick="router.navigate('screen-role')">
+        <span class="nav-icon">👤</span>
+        <span class="nav-label">Exit</span>
+      </div>
+    </div>
+
+    <div class="bottom-nav hidden" id="admin-bottom-nav"></div>
+
+    <!-- ── MODAL: DETAILED BOOKING GRID (BIGGER VIEW) ──────── -->
+    <div class="sheet-overlay" id="booking-detail-modal">
+      <div class="sheet open">
+        <div class="sheet-handle" onclick="closeBookingDetailModal()"></div>
+        <h3 class="text-serif text-xl font-bold mb-2">Ceremony Specification Card</h3>
+        <p class="text-xs text-muted mb-4" id="b-detail-bkg-id">GP-BKG-XXXX</p>
+        
+        <div class="booking-detail-card p-4">
+          <p class="text-sm font-semibold">📍 Muhurtham Location Pin:</p>
+          <p class="text-xs text-secondary mt-1" id="b-detail-loc">Loading location details...</p>
+          
+          <div class="map-placeholder mt-3 mb-4 rounded-lg">
+            <span class="map-pin">📍</span>
+            <span style="z-index:1; font-weight: 500;">Google Maps Navigation Live Tracking</span>
+          </div>
+
+          <div style="line-height: 1.8;">
+            <p class="text-xs text-secondary" id="b-detail-pur-id">Purohit ID: --</p>
+            <p class="text-xs text-secondary" id="b-detail-dev-id">Devotee ID: --</p>
+          </div>
+        </div>
+
+        <button class="btn btn-primary btn-full mt-5" onclick="closeBookingDetailModal()">Dismiss Card View</button>
+      </div>
+    </div>
+
+    <!-- ── MODAL: PROFILE SHARE / COPY LINK / QR ──────────── -->
+    <div class="sheet-overlay" id="share-profile-modal">
+      <div class="sheet open">
+        <div class="sheet-handle" onclick="closeShareModal()"></div>
+        <h3 class="text-serif text-xl font-bold mb-2" data-i18n="shareProfile">Share Profile QR</h3>
+        <p class="text-xs text-muted" id="qr-id-label">Pandit ID: GP-PUR-XXXX</p>
+
+        <div class="qr-code-placeholder">
+          <!-- Mock QR details -->
+          <div class="qr-logo-overlay">🕉️</div>
+          <img src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=https://gurupadukam.com/purohit/sharma-123" alt="Purohit QR Code" style="width: 100%; height: 100%; object-fit: contain;">
+        </div>
+
+        <p class="text-xs text-secondary">Devotees can instantly scan this QR code or click the public link below to access schedules & book ceremonies directly.</p>
+
+        <div class="share-link-input">
+          <input type="text" class="input flex-1" id="share-link-url" readonly style="min-height: 38px;">
+          <button class="btn btn-primary btn-sm" onclick="copyShareLink()">Copy</button>
+        </div>
+
+        <button class="btn btn-secondary btn-full mt-4" onclick="closeShareModal()">Close</button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Javascript Modules -->
+  <script src="js/router.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/devotee.js"></script>
+  <script src="js/purohit.js"></script>
+  <script src="js/merchant.js"></script>
+  <script src="js/admin.js"></script>
+  <script src="js/ai-assistant.js"></script>
+  <script src="js/calendar.js"></script>
+  <script>
+    // Bind triggers to guarantee initial marketplace and matrix comparison matrices load properly
+    document.addEventListener("DOMContentLoaded", () => {
+      setTimeout(() => {
+        renderComparisonMatrix();
+      }, 3000);
+    });
+  </script>
+</body>
+</html>

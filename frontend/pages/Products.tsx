@@ -424,7 +424,7 @@ export const Products: React.FC = () => {
                     )}
                     
                     <div className="relative aspect-square overflow-hidden bg-gradient-to-br from-[#fdfbf7] to-[#f5f0e3] cursor-pointer" onClick={() => setSelectedProduct(product)}>
-                      <img src={product.image} alt={product.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-[1200ms] ease-out" />
+                      <img src={product.image} alt={product.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-[1200ms] ease-out" onError={(e) => { (e.target as HTMLImageElement).src = '/images/products/pasupu.png'; }} />
                       
                       {/* Premium Hover Actions */}
                       <div className="absolute inset-0 bg-maroon-dk/35 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center gap-4">

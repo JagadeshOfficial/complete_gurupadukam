@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 350" width="100%" height="100%">
+  <defs>
+    <linearGradient id="bgGrad3" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#451A03"/>
+      <stop offset="50%" stop-color="#78350F"/>
+      <stop offset="100%" stop-color="#292524"/>
+    </linearGradient>
+    <linearGradient id="brassGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FEF08A"/>
+      <stop offset="50%" stop-color="#EAB308"/>
+      <stop offset="100%" stop-color="#CA8A04"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="500" height="350" fill="url(#bgGrad3)"/>
+  
+  <!-- Outer Sacred Brass Thali (Plate) -->
+  <ellipse cx="250" cy="240" rx="200" ry="80" fill="url(#brassGrad)" stroke="#A16207" stroke-width="4"/>
+  <ellipse cx="250" cy="240" rx="180" ry="70" fill="#78350F" opacity="0.6"/>
+
+  <!-- Kalash Pot in Center of Thali -->
+  <!-- Brass Pot Base & Body -->
+  <ellipse cx="250" cy="190" rx="45" ry="30" fill="url(#brassGrad)"/>
+  <path d="M205 190 Q250 120 295 190 Z" fill="url(#brassGrad)"/>
+  <rect x="220" y="115" width="60" height="15" rx="3" fill="url(#brassGrad)"/>
+
+  <!-- Swastika on Kalash -->
+  <path d="M242 165 H258 M250 157 V173 M258 165 V173 M250 157 H258 M242 165 V157 M250 173 H242" stroke="#DC2626" stroke-width="3" stroke-linecap="square" fill="none"/>
+
+  <!-- Mango Leaves Top -->
+  <path d="M225 115 C200 80 190 60 210 40 C225 70 235 100 235 115 Z" fill="#15803D"/>
+  <path d="M275 115 C300 80 310 60 290 40 C275 70 265 100 265 115 Z" fill="#15803D"/>
+  <path d="M250 115 C250 60 250 40 250 30 C250 40 250 60 250 115 Z" stroke="#166534" stroke-width="12" fill="none"/>
+
+  <!-- Sacred Nariyal (Coconut) Top -->
+  <ellipse cx="250" cy="80" rx="28" ry="32" fill="#B45309"/>
+  <!-- Marigold Flower Garland around Coconut -->
+  <circle cx="230" cy="110" r="8" fill="#F97316"/>
+  <circle cx="245" cy="114" r="8" fill="#FACC15"/>
+  <circle cx="260" cy="114" r="8" fill="#F97316"/>
+  <circle cx="272" cy="110" r="8" fill="#FACC15"/>
+
+  <!-- Brass Diya Lamps Left & Right -->
+  <!-- Left Diya -->
+  <path d="M100 220 Q120 250 140 220 Z" fill="url(#brassGrad)"/>
+  <!-- Flame -->
+  <path d="M120 220 Q120 180 120 170 Q125 190 120 220 Z" fill="#F97316"/>
+  <path d="M120 215 Q120 190 120 180 Q122 200 120 215 Z" fill="#FEF08A"/>
+
+  <!-- Right Diya -->
+  <path d="M360 220 Q380 250 400 220 Z" fill="url(#brassGrad)"/>
+  <!-- Flame -->
+  <path d="M380 220 Q380 180 380 170 Q385 190 380 220 Z" fill="#F97316"/>
+  <path d="M380 215 Q380 190 380 180 Q382 200 380 215 Z" fill="#FEF08A"/>
+
+  <!-- Kumkum & Haldi Bowls on Thali -->
+  <ellipse cx="180" cy="265" rx="18" ry="10" fill="#DC2626"/> <!-- Kumkum -->
+  <ellipse cx="320" cy="265" rx="18" ry="10" fill="#EAB308"/> <!-- Haldi -->
+  <ellipse cx="250" cy="278" rx="25" ry="12" fill="#FFFFFF"/> <!-- Akshata Rice -->
+</svg>

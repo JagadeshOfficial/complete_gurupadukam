@@ -33,6 +33,83 @@ export const BookPriest: React.FC = () => {
   const [visibleCount, setVisibleCount] = useState<number>(8);
   const [searchInput, setSearchInput] = useState<string>('');
 
+  // What Are You Looking For Category popup state
+  const [showCategoryPopup, setShowCategoryPopup] = useState<boolean>(true);
+  const [selectedParentCategory, setSelectedParentCategory] = useState<string | null>(null);
+
+  const PUJA_CATEGORIES = [
+    {
+      id: 'auspicious',
+      name: 'Auspicious Rituals',
+      description: 'Vrathams, House Warming, Bhoomi Pooja, Weddings, etc.',
+      subcategories: [
+        { name: 'All Vrathams', query: 'vratham' },
+        { name: 'House Warming (Gruhapravesham)', query: 'housewarming' },
+        { name: 'Bhoomi Pooja', query: 'bhoomi' },
+        { name: 'Vivaham (Wedding)', query: 'marriage' }
+      ]
+    },
+    {
+      id: 'office',
+      name: 'Office / Shops Pooja',
+      description: 'Office Openings, Business Homams, Shop Pujas',
+      subcategories: [
+        { name: 'Office Pooja', query: 'office' },
+        { name: 'Shop Pooja', query: 'shop' },
+        { name: 'Business Openings', query: 'business' }
+      ]
+    },
+    {
+      id: 'navaratri',
+      name: 'Navaratris',
+      description: 'Durga Pooja, Chandi Homams, Devi Parayanam',
+      subcategories: [
+        { name: 'Durga Pooja', query: 'durga' },
+        { name: 'Chandi Homam', query: 'chandi' },
+        { name: 'Lalitha Sahasranamam', query: 'lalitha' }
+      ]
+    },
+    {
+      id: 'aparam',
+      name: 'Aparam (Last Rites)',
+      description: 'Last Rites, Pedda Karma, Monthly/Yearly ceremonies',
+      subcategories: [
+        { name: 'Last Rites (Funeral)', query: 'aparam' },
+        { name: 'Pedda Karma', query: 'karma' },
+        { name: 'Monthly Ceremonies', query: 'monthly' },
+        { name: 'Yearly Ceremonies (Shraddham)', query: 'yearly' }
+      ]
+    },
+    {
+      id: 'shanthulu',
+      name: 'Shanthulu (Remedial)',
+      description: 'Navagraha Shanthi, Rahu Ketu, Dosha Nivarana',
+      subcategories: [
+        { name: 'Navagraha Shanthi', query: 'navagraha' },
+        { name: 'Rahu Ketu Pooja', query: 'rahu' },
+        { name: 'Dosha Nivarana', query: 'dosha' }
+      ]
+    },
+    {
+      id: 'vehicle',
+      name: 'Car / Bike Pooja',
+      description: 'Vahana Pooja for Cars, Bikes and heavy vehicles',
+      subcategories: [
+        { name: 'Vahana Pooja (Car)', query: 'car' },
+        { name: 'Bike Pooja', query: 'bike' }
+      ]
+    },
+    {
+      id: 'vasthu',
+      name: 'Vasthu Pujas',
+      description: 'Vasthu Purusha Pooja and Gruha Dosha Nivarana',
+      subcategories: [
+        { name: 'Vasthu Purusha Pooja', query: 'vasthu' },
+        { name: 'Vasthu Homam', query: 'homam' }
+      ]
+    }
+  ];
+
   useEffect(() => {
     const handler = setTimeout(() => {
       setSpecializationFilter(searchInput);
@@ -44,6 +121,15 @@ export const BookPriest: React.FC = () => {
   useEffect(() => {
     setVisibleCount(8);
   }, [locationFilter]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const specialty = params.get('specialty') || params.get('search');
+    if (specialty) {
+      setSearchInput(specialty);
+      setSpecializationFilter(specialty.toLowerCase());
+    }
+  }, [window.location.search]);
 
   const [selectedPurohit, setSelectedPurohit] = useState<Purohit | null>(null);
   const [selectedPriestIds, setSelectedPriestIds] = useState<string[]>([]);
@@ -62,6 +148,55 @@ export const BookPriest: React.FC = () => {
     requirements: ''
   });
   const [submittingQuote, setSubmittingQuote] = useState(false);
+
+  // Paduka AI Chatbot State
+  const [aiInput, setAiInput] = useState('');
+  const [chatMessages, setChatMessages] = useState<Array<{ sender: 'user' | 'bot'; text: string; action?: { type: string; payload: any } }>>([
+    { sender: 'bot', text: 'Hari Om Devotee! I am Paduka AI, your spiritual guide. I can help answer ritual significance questions, recommend pujas based on your concerns, or help you book a verified Purohita. How can I assist you today?' }
+  ]);
+  const [aiTyping, setAiTyping] = useState(false);
+
+  // Market comparison state
+  const [marketTab, setMarketTab] = useState<'store' | 'flowers' | 'music'>('store');
+  const [selectedMarketItemsForCompare, setSelectedMarketItemsForCompare] = useState<any[]>([]);
+  const showToast = (text: string, type: 'success' | 'error' | 'info') => {
+    setMsg({ type: type === 'info' ? 'success' : type, text });
+    setTimeout(() => setMsg(null), 6000);
+  };
+
+  const handleSendAiMsg = (text: string) => {
+    if (!text.trim()) return;
+    const userMsg = { sender: 'user' as const, text };
+    setChatMessages(prev => [...prev, userMsg]);
+    setAiInput('');
+    setAiTyping(true);
+
+    setTimeout(() => {
+      let botResponse = "Hari Om Devotee! I have compiled your query against the sacred Agamas. For specific queries regarding custom timings or shastras, we recommend consulting our Acharyas directly via the 'Quotes' tab.";
+      let action: any = undefined;
+
+      const lower = text.toLowerCase();
+      if (lower.includes('health') || lower.includes('well')) {
+        botResponse = "Vedic Recommendation:\\nFor physical and spiritual health, we recommend performing 'Sri Rudrabhishekam' or 'Maha Mrityunjaya Homam'. These rituals invoke the healing aspects of Lord Shiva to dissolve negative karmas and physical ailments.";
+        action = { type: 'book_purohit', payload: { pujaType: 'Rudrabhishekam' } };
+      } else if (lower.includes('business') || lower.includes('growth') || lower.includes('money') || lower.includes('success')) {
+        botResponse = "Vedic Recommendation:\\nFor prosperity and overcoming professional hurdles, we recommend 'Maha Ganapathy Homam' or 'Sri Sudarsana Homam'. Invoking Ganesha and Vishnu brings clarity, protection, and steady business progress.";
+        action = { type: 'book_purohit', payload: { pujaType: 'Maha Ganapathy Homam' } };
+      } else if (lower.includes('satyanarayana')) {
+        botResponse = "Significance:\\nSri Satyanarayana Swamy Vratam is performed to thank the Lord of Truth for peace, family health, and prosperity. It is typically performed on Purnima (full moon) days or during housewarmings.";
+        action = { type: 'book_purohit', payload: { pujaType: 'Satyanarayana Vratam' } };
+      } else if (lower.includes('ganesha') || lower.includes('ganapathy')) {
+        botResponse = "Lord Ganesha is the remover of all obstacles (Vighnaharta) and the lord of beginnings. Offering modakas and Durva grass to Him ensures success in all new ventures.";
+        action = { type: 'book_purohit', payload: { pujaType: 'Maha Ganapathy Homam' } };
+      } else if (lower.includes('temple') || lower.includes('hub')) {
+        botResponse = "We have major Vedic Peethams and Temple Hubs in Hyderabad, Chennai, and Bengaluru. You can filter Purohithas by location on the main Directory tab.";
+      }
+
+      setChatMessages(prev => [...prev, { sender: 'bot', text: botResponse, action }]);
+      setAiTyping(false);
+    }, 1500);
+  };
+
 
   // Package modal state
   const [selectedPackage, setSelectedPackage] = useState<string | null>(null);
@@ -302,18 +437,58 @@ const INITIAL_PUROHITS: Purohit[] = [];
       const purohitsRes = await fetch('/api/purohits');
       if (purohitsRes.ok) {
         const data = await purohitsRes.json();
-        if (Array.isArray(data)) {
+        if (Array.isArray(data) && data.length > 0) {
           setPurohits(data);
-        } else {
-          setPurohits([]);
+          return;
         }
-      } else {
-        setPurohits([]);
       }
     } catch (e) {
       console.error('Error fetching purohits:', e);
-      setPurohits([]);
     }
+
+    // Fallback Acharyas
+    setPurohits([
+      {
+        id: 'purohit_1',
+        name: 'Sri Veda Narayana Sastri',
+        specialization: 'Satyanarayana Swamy Vratam, Rudrabhishekam',
+        rating: 4.9,
+        fee: 2500,
+        image: 'https://images.unsplash.com/photo-1544717305-2782549b5136?q=80&w=400',
+        location: 'Hyderabad',
+        bookings_count: 142
+      },
+      {
+        id: 'purohit_2',
+        name: 'Acharya Sharma',
+        specialization: 'Marriage (Vivaham), Upanayanam',
+        rating: 4.8,
+        fee: 5000,
+        image: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=400',
+        location: 'Bengaluru',
+        bookings_count: 98
+      },
+      {
+        id: 'purohit_3',
+        name: 'Pt. Vasudevan Shastri',
+        specialization: 'Chandi Homam, Grihapravesham',
+        rating: 5.0,
+        fee: 4500,
+        image: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?q=80&w=400',
+        location: 'Chennai',
+        bookings_count: 165
+      },
+      {
+        id: 'purohit_4',
+        name: 'Acharya Anantha Dikshit',
+        specialization: 'Namakaranam, Sudarsana Homam',
+        rating: 4.7,
+        fee: 3000,
+        image: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?q=80&w=400',
+        location: 'Khammam',
+        bookings_count: 76
+      }
+    ]);
   };
 
   useEffect(() => {
@@ -788,7 +963,116 @@ const INITIAL_PUROHITS: Purohit[] = [];
   ];
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 animate-fade-in bg-cream font-sans">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-28 pb-16 animate-fade-in bg-[#FAF4EE] font-sans">
+      {/* Category Selection Pop-up Modal */}
+      {showCategoryPopup && (
+        <div className="fixed inset-0 z-[200] bg-black/70 backdrop-blur-md flex justify-center items-center p-4 overflow-y-auto">
+          <div className="bg-[#FAF8F5] border-2 border-gold/45 max-w-2xl w-full rounded-3xl shadow-2xl p-6 md:p-8 space-y-6 relative text-left animate-slide-up">
+            <button 
+              onClick={() => {
+                setShowCategoryPopup(false);
+                setSelectedParentCategory(null);
+              }}
+              className="absolute top-4 right-4 text-gray-400 hover:text-maroon font-bold text-lg w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-100 transition-colors"
+            >
+              ✕
+            </button>
+
+            {!selectedParentCategory ? (
+              <div className="space-y-6">
+                <div className="text-center space-y-2">
+                  <span className="text-gold font-cinzel text-xs uppercase tracking-widest font-extrabold block">✦ Vedic Services peetham ✦</span>
+                  <h2 className="font-cinzel text-xl md:text-2xl text-maroon font-bold uppercase tracking-wide">What are you looking for?</h2>
+                  <div className="w-12 h-0.5 bg-gold/50 mx-auto mt-2" />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-h-[60vh] overflow-y-auto pr-1">
+                  {PUJA_CATEGORIES.map((cat) => (
+                    <button
+                      key={cat.id}
+                      onClick={() => setSelectedParentCategory(cat.id)}
+                      className="bg-white border border-gold/15 hover:border-gold hover:shadow-md hover:scale-[1.02] p-5 rounded-2xl text-left transition-all group flex flex-col justify-between"
+                    >
+                      <div>
+                        <h4 className="font-cinzel text-sm font-bold text-maroon-dk group-hover:text-maroon transition-colors uppercase tracking-wider">
+                          {cat.name}
+                        </h4>
+                        <p className="text-[11px] text-gray-500 font-garamond mt-1.5 leading-relaxed">
+                          {cat.description}
+                        </p>
+                      </div>
+                      <span className="text-[10px] text-gold font-cinzel font-bold mt-3 inline-block group-hover:translate-x-1 transition-transform">
+                        Select Category ➔
+                      </span>
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex justify-center pt-2">
+                  <button
+                    onClick={() => setShowCategoryPopup(false)}
+                    className="font-cinzel text-xs font-bold text-gray-400 hover:text-maroon uppercase tracking-widest hover:underline"
+                  >
+                    Skip & View All Purohits
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-6">
+                {(() => {
+                  const currentCat = PUJA_CATEGORIES.find(c => c.id === selectedParentCategory);
+                  if (!currentCat) return null;
+                  return (
+                    <>
+                      <div className="flex items-center justify-between border-b border-gold/15 pb-4">
+                        <button
+                          onClick={() => setSelectedParentCategory(null)}
+                          className="text-maroon font-cinzel font-bold text-xs uppercase hover:underline flex items-center gap-1"
+                        >
+                          ← Back
+                        </button>
+                        <h3 className="font-cinzel text-sm font-bold text-maroon uppercase tracking-widest">
+                          {currentCat.name}
+                        </h3>
+                        <div className="w-10" /> {/* Spacer */}
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {currentCat.subcategories.map((sub, idx) => (
+                          <button
+                            key={idx}
+                            onClick={() => {
+                              setSearchInput(sub.query);
+                              setSpecializationFilter(sub.query);
+                              setShowCategoryPopup(false);
+                              setSelectedParentCategory(null);
+                            }}
+                            className="bg-white border border-gold/10 hover:border-gold hover:bg-gold/5 p-4 rounded-xl text-left transition-all group flex justify-between items-center"
+                          >
+                            <span className="font-cinzel text-xs font-bold text-gray-800 group-hover:text-maroon uppercase tracking-wide">
+                              {sub.name}
+                            </span>
+                            <span className="text-gold text-xs font-bold font-mono">➔</span>
+                          </button>
+                        ))}
+                      </div>
+
+                      <div className="flex justify-center pt-4">
+                        <button
+                          onClick={() => setSelectedParentCategory(null)}
+                          className="font-cinzel text-xs font-bold text-gray-400 hover:text-maroon uppercase tracking-widest hover:underline"
+                        >
+                          View Other Categories
+                        </button>
+                      </div>
+                    </>
+                  );
+                })()}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
       {/* Page Header */}
       <div className="text-center mb-8">
         <HeartHandshake className="mx-auto text-gold w-16 h-16 mb-2" />
@@ -804,27 +1088,27 @@ const INITIAL_PUROHITS: Purohit[] = [];
       </div>
 
       {/* Tab Selector Bar */}
-      <div className="flex border-b border-gold/30 mb-10 max-w-xl mx-auto uppercase tracking-wider text-[10px] sm:text-xs font-bold font-cinzel">
+      <div className="grid grid-cols-3 border-b border-gold/30 mb-10 max-w-2xl mx-auto uppercase tracking-wider text-[9px] sm:text-xs font-bold font-cinzel text-center">
         <button
           type="button"
           onClick={() => setActiveTab('directory')}
-          className={`flex-1 py-3.5 text-center transition-all ${activeTab === 'directory' ? 'text-maroon border-b-2 border-maroon' : 'text-gray-400 hover:text-maroon'}`}
+          className={`py-3.5 transition-all ${activeTab === 'directory' ? 'text-maroon border-b-2 border-maroon' : 'text-gray-400 hover:text-maroon'}`}
         >
-          ✦ Purohitha Directory
+          Directory
         </button>
         <button
           type="button"
           onClick={() => setActiveTab('calendar')}
-          className={`flex-1 py-3.5 text-center transition-all ${activeTab === 'calendar' ? 'text-maroon border-b-2 border-maroon' : 'text-gray-400 hover:text-maroon'}`}
+          className={`py-3.5 transition-all ${activeTab === 'calendar' ? 'text-maroon border-b-2 border-maroon' : 'text-gray-400 hover:text-maroon'}`}
         >
-          ✦ 2026 Sacred Calendar
+          Calendar
         </button>
         <button
           type="button"
           onClick={() => setActiveTab('quotes')}
-          className={`flex-1 py-3.5 text-center transition-all ${activeTab === 'quotes' ? 'text-maroon border-b-2 border-maroon' : 'text-gray-400 hover:text-maroon'}`}
+          className={`py-3.5 transition-all ${activeTab === 'quotes' ? 'text-maroon border-b-2 border-maroon' : 'text-gray-400 hover:text-maroon'}`}
         >
-          ✦ Quotations Exchange
+          Quotes
         </button>
       </div>
 
@@ -1131,6 +1415,13 @@ const INITIAL_PUROHITS: Purohit[] = [];
                   <div className="flex overflow-x-auto whitespace-nowrap gap-1.5 py-1 flex-1 no-scrollbar scroll-smooth">
                     <button
                       type="button"
+                      onClick={() => setShowCategoryPopup(true)}
+                      className="font-cinzel text-[9px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-md bg-maroon text-gold border border-gold/30 hover:bg-maroon-md transition-all"
+                    >
+                      Browse Categories 🕉️
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => {
                         setSpecializationFilter('');
                         setSearchInput('');
@@ -1366,6 +1657,9 @@ const INITIAL_PUROHITS: Purohit[] = [];
                         className="bg-maroon border border-gold/20 rounded px-3 py-2 text-sm text-cream focus:outline-none focus:border-gold mt-2 animate-fade-in"
                       />
                     )}
+                    <p className="text-[10px] text-gold-pale/75 mt-1 italic">
+                      ℹ️ A mandatory 1.5‑hour Vedic travel & purificatory preparation buffer is automatically block-scheduled before and after every booking.
+                    </p>
                   </div>
 
                   <div className="flex flex-col">
@@ -1418,6 +1712,34 @@ const INITIAL_PUROHITS: Purohit[] = [];
                       onChange={(e) => setBookingForm({ ...bookingForm, address: e.target.value })}
                       className="bg-maroon border border-gold/20 rounded px-3 py-2 text-sm text-cream focus:outline-none focus:border-gold font-garamond"
                     />
+                  </div>
+
+                  {/* Consecrated Convenience Fee & Billing Breakdown */}
+                  <div className="md:col-span-2 bg-[#FAF6F0] border border-[#C9943A]/40 rounded-2xl p-4 my-2 text-left font-sans space-y-3">
+                    <span className="font-cinzel text-[10px] text-[#5C0A20] tracking-widest font-bold uppercase block border-b border-[#C9943A]/30 pb-1.5">
+                      ✦ SECURED PLATFORM CONVENIENCE BILLING
+                    </span>
+                    <div className="space-y-1.5 text-xs text-[#1F1815] font-mono">
+                      <div className="flex justify-between">
+                        <span>Priest Dakshina & Travel:</span>
+                        <span className="text-[#5C0A20] font-bold">Filled by Purohit on Booking Card</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span>Platform Convenience Fee (Booking & Swap Protection):</span>
+                        <span>₹29.00</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span>GST (18% on Platform Convenience Fee):</span>
+                        <span>₹5.22</span>
+                      </div>
+                      <div className="flex justify-between text-[#5C0A20] border-t border-dashed border-[#C9943A]/40 pt-2 font-bold text-sm">
+                        <span>Platform Confirmation Charge Payable Now:</span>
+                        <span>₹34.22</span>
+                      </div>
+                    </div>
+                    <p className="text-[10px] text-[#1F1815]/70 font-garamond italic mt-1 leading-normal">
+                      * Platform Policy Note: Gurupadukam charges only ₹29 + GST as a platform convenience fee. Traditional Dakshina is filled by the Purohit on the Booking Card, avoiding fee conflicts.
+                    </p>
                   </div>
 
                   <div className="flex justify-end gap-3 md:col-span-2 pt-2">
@@ -1940,6 +2262,7 @@ const INITIAL_PUROHITS: Purohit[] = [];
         </div>
       )}
 
+
       {/* ✦ PUJA ITEMS LIST CUSTOMIZER OVERLAY MODAL ✦ */}
       {bookingSuccessData && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 backdrop-blur-md p-4 animate-fade-in text-left">
@@ -2139,6 +2462,63 @@ const INITIAL_PUROHITS: Purohit[] = [];
               </div>
             )}
 
+            {/* ✦ DOWNLOAD / PRINT SACRED BOOKING CARD BUTTON ✦ */}
+            <button
+              type="button"
+              onClick={() => {
+                const printContent = `
+                  <html>
+                    <head>
+                      <title>GuruPadukam Booking Card - ${bookingSuccessData.bookingId}</title>
+                      <style>
+                        @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Garamond:ital,wght@0,600;1,400&display=swap');
+                        body { font-family: 'Garamond', serif; background: #FDFAF4; color: #3A0C11; padding: 40px; text-align: center; }
+                        .card { border: 4px double #C9943A; padding: 35px; background: #FFF; max-width: 500px; margin: auto; box-shadow: 0 10px 40px rgba(0,0,0,0.1); border-radius: 16px; border-style: double; }
+                        .header h1 { font-family: 'Cinzel', serif; font-size: 28px; color: #8B1619; margin: 0; text-transform: uppercase; letter-spacing: 2px; }
+                        .header p { font-family: 'Cinzel', serif; font-size: 10px; color: #C9943A; margin: 5px 0 0 0; letter-spacing: 3px; font-weight: bold; }
+                        .details { margin: 25px 0; text-align: left; font-size: 15px; line-height: 1.9; border-top: 1px solid #C9943A; border-bottom: 1px solid #C9943A; padding: 20px 0; }
+                        .field { font-family: 'Cinzel', serif; font-size: 11px; font-weight: bold; color: #8B1619; display: inline-block; width: 160px; letter-spacing: 1px; }
+                        .footer { font-size: 13px; color: #555; margin-top: 20px; font-style: italic; }
+                        .stamp { display: inline-block; margin-top: 15px; border: 2px solid #28a745; color: #28a745; text-transform: uppercase; font-family: 'Cinzel', serif; font-size: 10px; font-weight: bold; padding: 4px 10px; border-radius: 4px; transform: rotate(-3deg); }
+                      </style>
+                    </head>
+                    <body>
+                      <div class="card">
+                        <div class="header">
+                          <h1>GuruPadukam</h1>
+                          <p>Sacred Booking Invitation & Pass</p>
+                        </div>
+                        <div class="details">
+                          <div><span class="field">Booking ID:</span> <strong style="font-family: monospace;">${bookingSuccessData.bookingId}</strong></div>
+                          <div><span class="field">Ritual Pooja:</span> ${bookingSuccessData.poojaType}</div>
+                          <div><span class="field">Vedic Purohita:</span> ${bookingSuccessData.priestName}</div>
+                          <div><span class="field">Muhurtham Date:</span> ${bookingSuccessData.date}</div>
+                          <div><span class="field">Time Slot:</span> ${bookingSuccessData.time}</div>
+                          <div><span class="field">Pooja Mode:</span> ${bookingSuccessData.ritualMode}</div>
+                          <div><span class="field">Security Escrow:</span> Locked & Secured (GST Paid)</div>
+                          <div><span class="field">Service Address:</span> ${bookingSuccessData.address}</div>
+                        </div>
+                        <div class="stamp">✓ Verified & Consecrated</div>
+                        <div class="footer">
+                          <p>May this holy ceremony bring supreme peace, abundance, and cosmic alignment to your home. 🙏</p>
+                          <small style="font-family: 'Cinzel', serif; font-size: 8px; color: #999; display: block; margin-top: 15px; letter-spacing: 1px;">gurupadukam.com • Secure Vedic Coordination Platform</small>
+                        </div>
+                      </div>
+                      <script>window.print();</script>
+                    </body>
+                  </html>
+                `;
+                const win = window.open('', '_blank');
+                if (win) {
+                  win.document.write(printContent);
+                  win.document.close();
+                }
+              }}
+              className="w-full mb-4 bg-gradient-to-r from-gold to-gold-lt text-maroon-dk font-cinzel font-bold text-xs uppercase tracking-widest py-3.5 rounded-xl border border-gold/45 shadow transition-all flex items-center justify-center gap-2 hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+            >
+              📄 Download / Print Sacred Booking Card
+            </button>
+
             {/* ✦ DECENT & PREMIUM METALLIC VIRTUAL POS PRINTER ASSEMBLY ✦ */}
             <div className="bg-[#1F2022] border-4 border-[#353639] rounded-2xl shadow-inner p-4 mb-6 relative overflow-hidden text-center">
               <div className="absolute top-1 right-3 flex gap-1">
@@ -2230,27 +2610,50 @@ const INITIAL_PUROHITS: Purohit[] = [];
               <p className="font-garamond text-xs text-gray-700 leading-relaxed">
                 Hari Om! Your booking request has been successfully submitted and is currently <strong className="text-maroon">Pending Purohitha Confirmation</strong>.
               </p>
-              <div className="flex flex-col sm:flex-row gap-3">
-                {bookingSuccessData.ritualMode === 'Online' && bookingSuccessData.googleMeetLink && (
-                  <a
-                    href={bookingSuccessData.googleMeetLink}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex-1 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-cinzel font-bold uppercase tracking-widest py-3 px-4 rounded-xl shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2"
-                  >
-                    <Video size={14} /> Join Google Meet Session
-                  </a>
-                )}
-                {bookingSuccessData.googleCalendarUrl && (
-                  <a
-                    href={bookingSuccessData.googleCalendarUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex-1 bg-gradient-to-r from-gold to-gold-lt text-maroon-dk hover:shadow-[0_0_15px_rgba(201,148,58,0.3)] font-cinzel font-bold text-xs uppercase tracking-widest py-3 px-4 rounded-xl border border-gold/45 shadow-sm transition-all flex items-center justify-center gap-2"
-                  >
-                    📅 Add to Google Calendar
-                  </a>
-                )}
+              <div className="flex flex-col gap-3">
+                <div className="flex flex-col sm:flex-row gap-3">
+                  {bookingSuccessData.ritualMode === 'Online' && bookingSuccessData.googleMeetLink && (
+                    <a
+                      href={bookingSuccessData.googleMeetLink}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex-1 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-cinzel font-bold uppercase tracking-widest py-3 px-4 rounded-xl shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2"
+                    >
+                      <Video size={14} /> Join Google Meet Session
+                    </a>
+                  )}
+                  {bookingSuccessData.googleCalendarUrl && (
+                    <a
+                      href={bookingSuccessData.googleCalendarUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex-1 bg-gradient-to-r from-gold to-gold-lt text-maroon-dk hover:shadow-[0_0_15px_rgba(201,148,58,0.3)] font-cinzel font-bold text-xs uppercase tracking-widest py-3 px-4 rounded-xl border border-gold/45 shadow-sm transition-all flex items-center justify-center gap-2"
+                    >
+                      📅 Add to Google Calendar
+                    </a>
+                  )}
+                </div>
+                <a
+                  href={`https://wa.me/919949730175?text=${encodeURIComponent(
+                    `Hari Om GuruPadukam Team!\nHere are my ritual booking details:\n\n` +
+                    `• Booking ID: ${bookingSuccessData.bookingId}\n` +
+                    `• Devotee Name: ${bookingSuccessData.devoteeName}\n` +
+                    `• Nakshatram: ${bookingSuccessData.nakshatram || 'N/A'}\n` +
+                    `• Gotram: ${bookingSuccessData.gotram || 'N/A'}\n` +
+                    `• Ritual: ${bookingSuccessData.poojaType}\n` +
+                    `• Date: ${bookingSuccessData.date}\n` +
+                    `• Time Slot: ${bookingSuccessData.time}\n` +
+                    `• Priest Assigned: ${bookingSuccessData.priestName}\n` +
+                    `• Mode: ${bookingSuccessData.ritualMode || 'Offline'}\n` +
+                    `• Address: ${bookingSuccessData.address}\n\n` +
+                    `Please verify and coordinate support. Thank you!`
+                  )}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full bg-[#25D366] hover:bg-[#20BA5A] text-white text-xs font-cinzel font-bold uppercase tracking-widest py-3 px-4 rounded-xl shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2"
+                >
+                  📲 Send Booking to WhatsApp Support (9949730175)
+                </a>
               </div>
             </div>
 

@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 450 280" width="100%" height="100%">
+  <!-- Clean Soft Background -->
+  <rect width="450" height="280" fill="#FAF6F0"/>
+  
+  <!-- Orange Seated Mat -->
+  <polygon points="90,185 390,185 410,250 70,250" fill="#E65100"/>
+  <polygon points="95,190 385,190 402,245 78,245" fill="#F57C00"/>
+
+  <!-- Left Clay Pot with Peacock Feather -->
+  <path d="M102 215 C92 215 90 235 102 245 C114 245 116 235 106 215 Z" fill="#8D6E63"/>
+  <ellipse cx="104" cy="215" rx="7" ry="3" fill="#6D4C41"/>
+  <!-- Peacock Feather stem & eye -->
+  <path d="M104 215 Q95 180 88 155" stroke="#2E7D32" stroke-width="2.5" fill="none"/>
+  <ellipse cx="88" cy="155" rx="8" ry="12" fill="#1B5E20"/>
+  <ellipse cx="88" cy="155" rx="5" ry="8" fill="#0288D1"/>
+  <ellipse cx="88" cy="155" rx="2" ry="4" fill="#FFD54F"/>
+
+  <!-- Main Low Wooden Desk (Peetham) -->
+  <polygon points="150,195 350,195 365,235 135,235" fill="#5D4037"/>
+  <polygon points="154,198 346,198 358,230 142,230" fill="#FFA000"/>
+
+  <!-- Desk Legs -->
+  <rect x="150" y="235" width="14" height="15" fill="#3E2723" rx="2"/>
+  <rect x="336" y="235" width="14" height="15" fill="#3E2723" rx="2"/>
+
+  <!-- Palm Leaf Scroll on Desk -->
+  <rect x="180" y="202" width="135" height="18" rx="3" fill="#FFF59D" stroke="#FBC02D" stroke-width="1.5"/>
+  <text x="247" y="215" font-family="sans-serif" font-size="9" font-weight="bold" fill="#5D4037" text-anchor="middle">వేద పoచాoగమ్</text>
+
+  <!-- Side Wooden Stand with Manuscripts (Right) -->
+  <rect x="355" y="185" width="55" height="35" rx="3" fill="#8D6E63"/>
+  <rect x="360" y="172" width="48" height="10" rx="2" fill="#D7CCC8" stroke="#8D6E63" stroke-width="1"/>
+  <rect x="362" y="160" width="45" height="10" rx="2" fill="#FFE082" stroke="#8D6E63" stroke-width="1"/>
+
+  <!-- Seated Purohit Dhoti (White Lower Body) -->
+  <path d="M125 210 Q210 160 305 210 Q315 240 120 240 Z" fill="#FFFFFF" stroke="#E0E0E0" stroke-width="1"/>
+
+  <!-- Yellow Sacred Uttariya (Shawl) over Shoulder -->
+  <path d="M110 175 Q160 100 205 70 Q215 110 185 190 Q145 205 110 175 Z" fill="#FBC02D"/>
+  <path d="M110 175 Q150 185 200 205" stroke="#F57F17" stroke-width="2" fill="none"/>
+
+  <!-- Upper Body (Torso & Arms) -->
+  <path d="M195 90 C180 120 180 160 195 195 C240 195 265 160 255 90 Z" fill="#FFCC80"/>
+
+  <!-- Yajnopavitam (Sacred White Thread) -->
+  <path d="M200 95 Q230 135 242 175" stroke="#FFFFFF" stroke-width="2.5" fill="none"/>
+
+  <!-- Right Arm Writing with Feather Quill -->
+  <path d="M245 105 Q275 145 245 180" stroke="#FFCC80" stroke-width="12" stroke-linecap="round" fill="none"/>
+  <!-- Feather Quill -->
+  <path d="M245 180 L260 165" stroke="#333333" stroke-width="2"/>
+  <path d="M248 178 Q265 155 272 145 Q260 160 245 180" fill="#ECEFF1"/>
+
+  <!-- Left Arm Resting on Palm Leaf -->
+  <path d="M195 105 Q175 155 215 175" stroke="#FFCC80" stroke-width="12" stroke-linecap="round" fill="none"/>
+
+  <!-- Head & Neck -->
+  <circle cx="225" cy="55" r="24" fill="#FFCC80"/>
+
+  <!-- Kudumi Tuft (Shaved Head Tuft at Back) -->
+  <path d="M225 31 Q212 20 208 28" stroke="#212121" stroke-width="4.5" stroke-linecap="round" fill="none"/>
+
+  <!-- Vibhuti Tilak Marks (3 White Horizontal Lines + Red Dot) -->
+  <path d="M216 46 L234 46" stroke="#FFFFFF" stroke-width="2.5"/>
+  <path d="M215 49 L235 49" stroke="#FFFFFF" stroke-width="2.5"/>
+  <path d="M216 52 L234 52" stroke="#FFFFFF" stroke-width="2.5"/>
+  <circle cx="225" cy="49" r="2" fill="#D50000"/>
+
+  <!-- Facial Features -->
+  <!-- Eyebrows & Eyes -->
+  <path d="M217 58 Q221 60 225 58" stroke="#5D4037" stroke-width="1.5" fill="none"/>
+  <path d="M229 58 Q233 60 237 58" stroke="#5D4037" stroke-width="1.5" fill="none"/>
+  <circle cx="221" cy="61" r="1.5" fill="#3E2723"/>
+  <circle cx="233" cy="61" r="1.5" fill="#3E2723"/>
+  <!-- Nose & Smile -->
+  <path d="M225 61 L224 66 L227 67" stroke="#8D6E63" stroke-width="1.2" fill="none"/>
+  <path d="M220 71 Q225 74 230 71" stroke="#D50000" stroke-width="1.5" fill="none"/>
+
+  <!-- Rudraksha Neck Malas & Arm Bands -->
+  <circle cx="212" cy="80" r="2.5" fill="#5D4037"/>
+  <circle cx="218" cy="83" r="2.5" fill="#5D4037"/>
+  <circle cx="225" cy="84" r="2.5" fill="#5D4037"/>
+  <circle cx="232" cy="83" r="2.5" fill="#5D4037"/>
+  <circle cx="238" cy="80" r="2.5" fill="#5D4037"/>
+
+  <!-- Arm Mala Bands -->
+  <rect x="238" y="112" width="10" height="4" rx="2" fill="#5D4037"/>
+  <rect x="186" y="112" width="10" height="4" rx="2" fill="#5D4037"/>
+</svg>

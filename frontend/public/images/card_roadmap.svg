@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 350" width="100%" height="100%">
+  <defs>
+    <linearGradient id="bgGrad2" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#064E3B"/>
+      <stop offset="50%" stop-color="#047857"/>
+      <stop offset="100%" stop-color="#022C22"/>
+    </linearGradient>
+    <linearGradient id="goldGrad2" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FEF08A"/>
+      <stop offset="50%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#D97706"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="500" height="350" fill="url(#bgGrad2)"/>
+  
+  <!-- Subtle Map Grid -->
+  <path d="M0 70 L500 70 M0 140 L500 140 M0 210 L500 210 M0 280 L500 280" stroke="#FFFFFF" stroke-width="1" opacity="0.08"/>
+  <path d="M100 0 L100 350 M200 0 L200 350 M300 0 L300 350 M400 0 L400 350" stroke="#FFFFFF" stroke-width="1" opacity="0.08"/>
+
+  <!-- Route Line Roadmap Path -->
+  <path d="M110 240 L170 170 L240 210 L330 130 L390 160" stroke="#FEF08A" stroke-width="6" stroke-dasharray="10 6" fill="none"/>
+  
+  <!-- Intermediate Nodes -->
+  <circle cx="170" cy="170" r="8" fill="#FFFFFF" stroke="#D97706" stroke-width="3"/>
+  <circle cx="240" cy="210" r="8" fill="#FFFFFF" stroke="#D97706" stroke-width="3"/>
+  <circle cx="330" cy="130" r="8" fill="#FFFFFF" stroke="#D97706" stroke-width="3"/>
+
+  <!-- Location Pin 1 (Origin) -->
+  <g transform="translate(110, 240)">
+    <path d="M0 -50 C-22 -50 -35 -30 -35 -8 C-35 20 0 50 0 50 C0 50 35 20 35 -8 C35 -30 22 -50 0 -50 Z" fill="url(#goldGrad2)"/>
+    <circle cx="0" cy="-12" r="14" fill="#064E3B"/>
+    <circle cx="0" cy="-12" r="6" fill="#FFFFFF"/>
+  </g>
+
+  <!-- Location Pin 2 (Destination) -->
+  <g transform="translate(390, 160)">
+    <path d="M0 -60 C-26 -60 -42 -36 -42 -10 C-42 24 0 60 0 60 C0 60 42 24 42 -10 C42 -36 26 -60 0 -60 Z" fill="#EF4444"/>
+    <circle cx="0" cy="-15" r="16" fill="#FFFFFF"/>
+    <circle cx="0" cy="-15" r="7" fill="#DC2626"/>
+  </g>
+
+  <!-- Live Delivery OTP Pass Pulse -->
+  <rect x="180" y="270" width="140" height="35" rx="17" fill="#022C22" stroke="#FEF08A" stroke-width="2"/>
+  <circle cx="200" cy="287" r="5" fill="#10B981"/>
+  <text x="255" y="292" font-family="monospace" font-size="12" font-weight="bold" fill="#FEF08A" text-anchor="middle">LIVE ROADMAP</text>
+</svg>

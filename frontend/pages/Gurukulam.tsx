@@ -1024,7 +1024,7 @@ const INITIAL_CLASSES: ClassItem[] = [
                   {p.image ? (
                     <img src={p.image} alt={p.name || 'Instructor'} className="w-full h-full object-cover" loading="lazy" />
                   ) : (
-                    <span className="font-cinzel text-xl font-bold uppercase tracking-wider">{p.name ? p.name.split(' ').filter(word => word && !['Shri', 'Sri'].includes(word)).map(n => n && n[0] ? n[0] : '').join('').slice(0, 2) : 'VA'}</span>
+                    <span className="font-cinzel text-xl font-bold uppercase tracking-wider">{p.name ? p.name.split(' ').filter((word: string) => word && !['Shri', 'Sri'].includes(word)).map((n: string) => n && n[0] ? n[0] : '').join('').slice(0, 2) : 'VA'}</span>
                   )}
                 </div>
                 

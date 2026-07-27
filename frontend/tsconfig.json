@@ -22,11 +22,13 @@
 
     /* Paths */
     "baseUrl": ".",
+    "ignoreDeprecations": "6.0",
     "paths": {
       "@/*": ["./*"]
     }
   },
   "include": [
+    "vite-env.d.ts",
     "components/**/*",
     "context/**/*",
     "pages/**/*",

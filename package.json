@@ -1,5 +1,6 @@
 {
   "name": "guru-padukam",
+  "type": "module",
   "scripts": {
     "dev-frontend": "npm run dev --prefix frontend",
     "dev-backend": "npm run dev --prefix backend",
@@ -12,9 +13,22 @@
     "concurrently": "latest"
   },
   "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "compression": "^1.8.1",
+    "dotenv": "^17.2.3",
+    "express": "^5.2.1",
+    "express-rate-limit": "^7.5.0",
     "framer-motion": "^12.40.0",
-    "nodemailer": "^8.0.9",
+    "google-auth-library": "^10.5.0",
+    "jsonwebtoken": "^9.0.2",
+    "mysql2": "^3.22.3",
+    "node-cron": "^4.2.1",
+    "nodemailer": "^8.0.10",
+    "razorpay": "^2.9.5",
     "react": "^19.2.7",
-    "react-dom": "^19.2.7"
+    "react-dom": "^19.2.7",
+    "sqlite3": "^5.1.7",
+    "twilio": "^6.0.2",
+    "ws": "^8.18.0"
   }
 }

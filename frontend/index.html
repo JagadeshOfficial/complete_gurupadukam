@@ -14,10 +14,18 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="referrer" content="no-referrer" />
-  <title>Gurupadukam - Pure Vedic Sourcing & Sacred Puja Materials</title>
+  <title>GURUPADUKAM.COM — Pure Vedic Sourcing & Sacred Puja Materials</title>
   
   <!-- SEO & Search Engine Verification Tags -->
   <meta name="google-site-verification" content="GSC_VERIFICATION_KEY_PLACEHOLDER" />
+  <meta name="msvalidate.01" content="BING_VERIFICATION_KEY_PLACEHOLDER" />
+  
+  <!-- PWA Metadata -->
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#5C0A20" />
+  <link rel="apple-touch-icon" href="https://www.gurupadukam.com/gurupadukam_logo.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="msvalidate.01" content="BING_VERIFICATION_KEY_PLACEHOLDER" />
   
   <!-- Open Graph / Facebook Meta Tags -->
@@ -134,7 +142,49 @@
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
   </head>
 <body class="bg-cream text-gray-900 font-garamond antialiased overflow-x-hidden">
+  
+  <!-- PWA Splash Screen -->
+  <div id="pwa-splash" class="fixed inset-0 z-[9999] bg-[#120401] flex flex-col items-center justify-center transition-opacity duration-700 ease-in-out">
+    <div class="relative w-32 h-32 mb-6">
+      <div class="absolute inset-0 bg-gold/20 rounded-full animate-ping"></div>
+      <img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRIT_kjIEY8bJZh9BF-K8_goeeqqTFTGQJGNU3KRNie2g&s" alt="Gurupadukam" class="relative z-10 w-full h-full object-contain rounded-full shadow-[0_0_30px_rgba(201,148,58,0.5)]" />
+    </div>
+    <h1 class="font-cinzel text-2xl text-gold font-bold mb-2">Sri GuruPadukam</h1>
+    <p class="font-garamond text-cream/70 text-sm italic">Awakening the Divine Within</p>
+    
+    <div class="mt-8 flex gap-2">
+      <div class="w-2 h-2 rounded-full bg-gold animate-bounce" style="animation-delay: 0ms"></div>
+      <div class="w-2 h-2 rounded-full bg-gold animate-bounce" style="animation-delay: 150ms"></div>
+      <div class="w-2 h-2 rounded-full bg-gold animate-bounce" style="animation-delay: 300ms"></div>
+    </div>
+  </div>
+
   <div id="root"></div>
-<script type="module" src="/index.js"></script></body>
+  <script type="module" src="/index.js"></script>
+  
+  <script>
+    // Remove splash screen after app initializes
+    window.addEventListener('load', () => {
+      setTimeout(() => {
+        const splash = document.getElementById('pwa-splash');
+        if (splash) {
+          splash.style.opacity = '0';
+          setTimeout(() => splash.remove(), 700);
+        }
+      }, 1500); // Display for 1.5s
+    });
+
+    // PWA Service Worker Registration
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js').then(reg => {
+          console.log('SW registered: ', reg.scope);
+        }).catch(err => {
+          console.log('SW registration failed: ', err);
+        });
+      });
+    }
+  </script>
+</body>
 </html>
 

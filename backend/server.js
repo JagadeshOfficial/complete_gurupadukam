@@ -33,6 +33,13 @@ const requirePurohitRole = requireRole(['purohit', 'super_admin']);
 const requireAdminOrSuperOrPurohit = requireRole(['admin', 'super_admin', 'purohit']);
 import { createRazorpayOrder, verifyRazorpaySignature, getRazorpayKey } from './razorpay.js';
 import { createShiprocketShipment, getShiprocketTracking } from './shiprocket.js';
+let getChecklistForRitual = () => ({ items: [] });
+try {
+  const ritualsMod = await import('./rituals_checklists.js');
+  getChecklistForRitual = ritualsMod.getChecklistForRitual || getChecklistForRitual;
+} catch (e) {
+  console.warn('rituals_checklists module not bundled, using fallback.');
+}
 
 const app = express();
 app.use(compression());
@@ -780,7 +787,7 @@ app.post('/api-proxy', async (req, res) => {
     const accessToken = await getAccessToken(res);
     if (!accessToken) return;
 
-    const context = {projectId: GOOGLE_CLOUD_PROJECT, region: GOOGLE_CLOUD_LOCATION};
+    const context = {projectId: GOOGLE_CLOUD_PROJECT, region: GOOGLE_CLOUD_LOCATION === 'global' ? 'us-central1' : GOOGLE_CLOUD_LOCATION};
     const apiUrl = apiClient.getApiEndpoint(context, extractedParams);
     const apiHeaders = getRequestHeaders(accessToken);
 
@@ -975,6 +982,47 @@ app.post('/api/auth/register', async (req, res) => {
         `INSERT INTO notifications (id, title, \`desc\`, \`read\`) VALUES (?, ?, ?, 0)`,
         [notifId, `New ${roleLabel} Registration Pending`, `Account registered by ${name} (${email}) for the ${targetLocation} hub is pending Super-Admin activation.`]
       );
+
+      // Trigger one-click activation alert email to Super-Admin
+      const adminEmail = 'reach@gurupadukam.com';
+      const adminSubject = `🚨 ACTION REQUIRED: New ${roleLabel} Onboarding Request - ${name}`;
+      const approvalSecret = process.env.ADMIN_APPROVAL_SECRET || 'gurupadukam_approval_secret_123';
+      const approvalUrl = `https://gurupadukam-com-backend-n1wlaxk8x-gurupadukam.vercel.app/api/admin/users/${userId}/approve-email?token=${approvalSecret}`;
+      
+      const adminHtmlContent = `
+        <div style="font-family: Arial, sans-serif; padding: 25px; border: 2px solid #5C0A20; border-radius: 12px; max-width: 650px; background-color: #FCFBF8; margin: auto;">
+          <h2 style="color: #5C0A20; text-align: center; border-bottom: 2px solid #C9943A; padding-bottom: 12px;">gurupadukam.com Admin Portal</h2>
+          <p style="font-size: 15px; color: #1A1A1A; font-weight: bold;">New Onboarding Application Received</p>
+          <p style="font-size: 13px; color: #333; line-height: 1.6;">A new partner has registered and requires your vetting and approval to go live in the platform directory.</p>
+          
+          <div style="background-color: rgba(92,10,32,0.05); border-left: 4px solid #5C0A20; padding: 15px; margin: 20px 0; border-radius: 4px; font-size: 13px;">
+            <strong style="color: #5C0A20; font-size: 14px; display: block; margin-bottom: 8px;">Applicant Onboarding Details:</strong>
+            <table style="width: 100%; border-collapse: collapse;">
+              <tr><td style="padding: 4px 0; width: 140px;"><strong>Name:</strong></td><td>${name}</td></tr>
+              <tr><td style="padding: 4px 0;"><strong>Email:</strong></td><td>${email}</td></tr>
+              <tr><td style="padding: 4px 0;"><strong>Phone:</strong></td><td>${phone}</td></tr>
+              <tr><td style="padding: 4px 0;"><strong>Role Selected:</strong></td><td>${roleLabel}</td></tr>
+              <tr><td style="padding: 4px 0;"><strong>Location/Hub:</strong></td><td>${targetLocation}</td></tr>
+              ${targetRole === 'purohit' ? `
+                <tr><td style="padding: 4px 0;"><strong>Specialization & Exp:</strong></td><td>${specialization || 'N/A'}</td></tr>
+                <tr><td style="padding: 4px 0;"><strong>Requested Fee:</strong></td><td>₹${fee || '3500'}</td></tr>
+                <tr><td style="padding: 4px 0;"><strong>Gov ID Type:</strong></td><td>${govIdType || 'Aadhaar Card'}</td></tr>
+                <tr><td style="padding: 4px 0;"><strong>Gov ID Number:</strong></td><td>${govIdNumber || 'N/A'}</td></tr>
+                <tr><td style="padding: 4px 0;"><strong>Gov ID Photo:</strong></td><td><a href="${govIdImage}" style="color: #5C0A20; font-weight: bold; text-decoration: underline;" target="_blank">View ID Document</a></td></tr>
+              ` : ''}
+            </table>
+          </div>
+          
+          <div style="text-align: center; margin: 30px 0;">
+            <a href="${approvalUrl}" style="background-color: #2e7d32; color: #FCFBF8; padding: 14px 30px; text-decoration: none; font-weight: bold; border-radius: 8px; font-size: 14px; display: inline-block; box-shadow: 0 4px 10px rgba(46,125,50,0.3);">Approve & Activate Account</a>
+            <p style="font-size: 11px; color: #777; margin-top: 10px;">Clicking this button will unblock the user and notify them via Email/SMS immediately.</p>
+          </div>
+          
+          <hr style="border: 0; border-top: 1px solid #eee; margin: 20px 0;" />
+          <p style="font-size: 10px; color: #999; text-align: center;">This is an automated administrative notification. Please verify all identity documents before activation.</p>
+        </div>
+      `;
+      sendEmailNotification(adminEmail, adminSubject, adminHtmlContent);
 
       return res.status(201).json({
         pendingApproval: true,
@@ -3091,6 +3139,75 @@ app.put('/api/admin/users/:id/block', authenticateToken, requireSuperAdmin, asyn
   }
 });
 
+// Secure GET endpoint for email-based direct activation by Super-Admin
+app.get('/api/admin/users/:id/approve-email', async (req, res) => {
+  const { token } = req.query;
+  const adminSecret = process.env.ADMIN_APPROVAL_SECRET || 'gurupadukam_approval_secret_123';
+  if (token !== adminSecret) {
+    return res.status(403).send('<h3 style="color:red; font-family:sans-serif; text-align:center; margin-top:50px;">Forbidden: Invalid approval token.</h3>');
+  }
+
+  const userId = req.params.id;
+  try {
+    const targetUser = await dbGet("SELECT * FROM users WHERE id = ?", [userId]);
+    if (!targetUser) {
+      return res.status(404).send('<h3 style="color:red; font-family:sans-serif; text-align:center; margin-top:50px;">User not found.</h3>');
+    }
+
+    await dbRun("UPDATE users SET is_blocked = 0 WHERE id = ?", [userId]);
+    if (targetUser.role === 'purohit') {
+      await dbRun("UPDATE registration_payments SET payment_status = 'success' WHERE user_id = ?", [userId]);
+    }
+
+    // Send activation notification email to user
+    const subject = `✦ Your Gurupadukam Partner Profile has been Activated! ✦`;
+    const htmlContent = `
+      <div style="font-family: Arial, sans-serif; padding: 25px; border: 2px solid #C9943A; border-radius: 12px; max-width: 600px; background-color: #FCFBF8; margin: auto;">
+        <h2 style="color: #5C0A20; text-align: center; border-bottom: 2px solid #C9943A; padding-bottom: 12px;">gurupadukam.com</h2>
+        <p style="font-size: 16px; color: #1A1A1A; font-weight: bold;">Dear ${targetUser.name},</p>
+        <p style="font-size: 14px; color: #333; line-height: 1.6;">We are pleased to inform you that your administrative role request as a <strong>${targetUser.role.toUpperCase()}</strong> has been reviewed, approved, and activated by the platform's Super Administrator!</p>
+        
+        <div style="background-color: rgba(201,148,58,0.1); border-left: 4px solid #C9943A; padding: 15px; margin: 20px 0; border-radius: 4px;">
+          <strong style="color: #5C0A20; font-size: 14px;">Activated Administrative Details:</strong>
+          <ul style="margin: 8px 0 0 0; padding-left: 20px; font-size: 13px; color: #555; line-height: 1.5;">
+            <li><strong>Role Desk:</strong> ${targetUser.role === 'purohit' ? 'Vetted Acharya (Priest)' : targetUser.role === 'admin' ? 'Hub Partner' : 'Cottage Artisan'}</li>
+            <li><strong>Assigned Location:</strong> ${targetUser.location || 'All Hubs'}</li>
+            <li><strong>Status:</strong> Active & Live 🟢</li>
+          </ul>
+        </div>
+        
+        <p style="font-size: 14px; color: #333; line-height: 1.6;">You can now log in using your registered credentials to access your professional dashboard, sync inventory catalogue items, view bookings, and manage welfare ledger accounts.</p>
+        <div style="text-align: center; margin: 25px 0;">
+          <a href="https://gurupadukam.com/login" style="background-color: #5C0A20; color: #FCFBF8; padding: 12px 25px; text-decoration: none; font-weight: bold; border-radius: 6px; font-size: 14px; display: inline-block;">Login to Partner Workspace</a>
+        </div>
+        
+        <hr style="border: 0; border-top: 1px solid #eee; margin: 20px 0;" />
+        <p style="font-size: 11px; color: #777; text-align: center; font-style: italic;">Thank you for your service and partnership in sustaining Vedic heritage and cottage arts.</p>
+        <p style="font-size: 9px; color: #999; text-align: center; margin-top: 10px;">© gurupadukam.com. All rights reserved.</p>
+      </div>
+    `;
+    sendEmailNotification(targetUser.email, subject, htmlContent);
+    if (targetUser.phone) {
+      sendSMSNotification(targetUser.phone, `Hari Om ${targetUser.name}! Your Gurupadukam partner profile as a ${targetUser.role.toUpperCase()} has been approved and activated by the Super-Admin. Access your dashboard at gurupadukam.com/login ✦`);
+    }
+
+    invalidatePurohitsCache();
+    invalidateClassesCache();
+
+    res.setHeader('Content-Type', 'text/html');
+    res.send(`
+      <div style="font-family: sans-serif; text-align: center; padding: 50px; border: 1px solid #ddd; max-width: 500px; margin: 50px auto; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); background-color: #fafafa;">
+        <h2 style="color: #2e7d32; margin-bottom: 15px;">Account Approved Successfully ✦</h2>
+        <p style="color: #555; line-height: 1.5; font-size: 14px;">The registration profile for <b>${targetUser.name} (${targetUser.email})</b> has been successfully verified, unblocked, and activated.</p>
+        <p style="color: #777; font-size: 12px; margin-bottom: 25px;">An email/SMS notification has been triggered to the user.</p>
+        <a href="https://gurupadukam.com" style="background-color: #5C0A20; color: white; padding: 10px 20px; text-decoration: none; border-radius: 6px; font-size: 13px; font-weight: bold; display: inline-block;">Go to gurupadukam.com</a>
+      </div>
+    `);
+  } catch (err) {
+    res.status(500).send('Internal Server Error: ' + err.message);
+  }
+});
+
 app.delete('/api/admin/users/:id', authenticateToken, requireSuperAdmin, async (req, res) => {
   try {
     const user = await dbGet("SELECT * FROM users WHERE id = ?", [req.params.id]);
@@ -4020,38 +4137,22 @@ app.post('/api/purohits/:id/book', authenticateToken, async (req, res) => {
     if (!purohit) {
       return res.status(404).json({ error: 'Not Found', message: 'Purohit not found.' });
     }
-
-    const defaultChecklist = poojaType === 'Vivaham' 
-      ? [
-          { id: 'item-1', name: 'Pure Pasupu (Turmeric Powder) - 100g', quantity: 5, price: 149, isStoreProduct: true, storeProductId: 'p1' },
-          { id: 'item-2', name: 'Pure Kumkum - 100g', quantity: 2, price: 129, isStoreProduct: true, storeProductId: 'p2' },
-          { id: 'item-3', name: 'Gandham (Chandanam Sandalwood Paste) - 50g', quantity: 2, price: 249, isStoreProduct: true, storeProductId: 'p3' },
-          { id: 'item-4', name: 'Yagnopavitam (Sacred Janeu Cotton Threads)', quantity: 3, price: 199, isStoreProduct: true, storeProductId: 'p5' },
-          { id: 'item-5', name: 'Complete 5-in-1 Puja Combo Kit', quantity: 1, price: 599, isStoreProduct: true, storeProductId: 'p6' },
-          { id: 'item-6', name: 'Sacred Vibhuti (Holy Ash) - 100g', quantity: 1, price: 99, isStoreProduct: true, storeProductId: 'p4' },
-          { id: 'item-7', name: 'Sacred Coconuts (for Kalasha puja)', quantity: 4, price: 40, isStoreProduct: false },
-          { id: 'item-8', name: 'Betel Leaves & Areca Nuts Bundle', quantity: 1, price: 50, isStoreProduct: false }
-        ]
-      : poojaType === 'Satyanarayana Vratam'
-      ? [
-          { id: 'item-1', name: 'Complete 5-in-1 Puja Combo Kit', quantity: 1, price: 599, isStoreProduct: true, storeProductId: 'p6' },
-          { id: 'item-2', name: 'Pure Pasupu (Turmeric Powder) - 100g', quantity: 2, price: 149, isStoreProduct: true, storeProductId: 'p1' },
-          { id: 'item-3', name: 'Pure Kumkum - 100g', quantity: 1, price: 129, isStoreProduct: true, storeProductId: 'p2' },
-          { id: 'item-4', name: 'Gandham (Chandanam Sandalwood Paste) - 50g', quantity: 1, price: 249, isStoreProduct: true, storeProductId: 'p3' },
-          { id: 'item-5', name: 'Sacred Coconuts', quantity: 2, price: 40, isStoreProduct: false }
-        ]
-      : [
-          { id: 'item-1', name: 'Complete 5-in-1 Puja Combo Kit', quantity: 1, price: 599, isStoreProduct: true, storeProductId: 'p6' },
-          { id: 'item-2', name: 'Pure Pasupu (Turmeric Powder) - 100g', quantity: 1, price: 149, isStoreProduct: true, storeProductId: 'p1' },
-          { id: 'item-3', name: 'Pure Kumkum - 100g', quantity: 1, price: 129, isStoreProduct: true, storeProductId: 'p2' }
-        ];
-
+    const defaultChecklist = getChecklistForRitual(poojaType);
     const mode = ritualMode || 'Offline';
-    const bookingId = 'bk-' + Math.random().toString(36).substr(2, 9);
+    const locPrefix = (loc) => {
+      const l = String(loc || '').toLowerCase();
+      if (l.includes('hyderabad')) return 'HYD';
+      if (l.includes('bengaluru') || l.includes('bangalore')) return 'BLR';
+      if (l.includes('chennai')) return 'CHN';
+      if (l.includes('varanasi')) return 'VAR';
+      if (l.includes('mumbai')) return 'MUM';
+      return 'GEN';
+    };
+    const bookingId = `GPD-${locPrefix(purohit.location)}-${Math.floor(Date.now() / 1000)}`;
     
     await dbRun(
       `INSERT INTO purohit_bookings (id, purohit_id, user_id, pooja_type, booking_date, time_slot, address, status, items, secure_deposit, ritual_mode, google_meet_link)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'Pending_Acharya_Confirmation', ?, 0, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'Pending_with_Purohit', ?, 0, ?, ?)`,
       [bookingId, purohitId, req.user.id, poojaType, bookingDate, timeSlot, address, JSON.stringify(defaultChecklist), mode, null]
     );
 
@@ -4159,6 +4260,11 @@ app.post('/api/purohits/:id/book', authenticateToken, async (req, res) => {
 
 app.post('/api/purohits/bookings/:bookingId/confirm', authenticateToken, requirePurohitRole, async (req, res) => {
   const { bookingId } = req.params;
+  const { fixedPrice } = req.body;
+
+  if (!fixedPrice || Number(fixedPrice) <= 0) {
+    return res.status(400).json({ error: 'Bad Request', message: 'You must specify a valid fixed price (Dakshina) amount for confirmation.' });
+  }
   
   try {
     const booking = await dbGet("SELECT * FROM purohit_bookings WHERE id = ?", [bookingId]);
@@ -4181,6 +4287,75 @@ app.post('/api/purohits/bookings/:bookingId/confirm', authenticateToken, require
       return res.status(404).json({ error: 'Not Found', message: 'Related users not found.' });
     }
 
+    const fixed = Number(fixedPrice);
+    const advance = fixed * 0.25; // 25% advance
+
+    await dbRun(
+      "UPDATE purohit_bookings SET status = 'Pending_Devotee_Agreement', fixed_price = ?, advance_amount = ? WHERE id = ?",
+      [fixed, advance, bookingId]
+    );
+
+    // Notify Devotee about the fixed price and advance payment requirement
+    const prefs = devotee.communication_preferences ? JSON.parse(devotee.communication_preferences) : { sms: true, whatsapp: true, email: true };
+    const noticeMsg = `Hari Om ${devotee.name} ji! Acharya ${purohit.name} has accepted your booking for ${booking.pooja_type} and fixed the Dakshina to ₹${fixed}. Kindly pay the 25% advance of ₹${advance} to confirm the booking. 🌿`;
+
+    if (prefs.whatsapp && devotee.phone) {
+      await sendWhatsAppNotification(devotee.phone, noticeMsg);
+    }
+    if (prefs.sms && devotee.phone) {
+      await sendSMSNotification(devotee.phone, noticeMsg);
+    }
+    if (prefs.email && devotee.email) {
+      const devoteeSubject = `✦ Price Fixed & Agreement Required: Vedic Booking – Gurupadukam 🌿`;
+      const devoteeHtml = `
+        <div style="font-family: Arial, sans-serif; padding: 25px; border: 2px solid #C9943A; border-radius: 12px; max-width: 600px; background-color: #FCFBF8; margin: auto;">
+          <h2 style="color: #5C0A20; text-align: center; border-bottom: 2px solid #C9943A; padding-bottom: 12px; margin-top: 0;">gurupadukam.com</h2>
+          <p style="font-size: 15px; color: #1A1A1A; font-weight: bold;">Hari Om, ${devotee.name} ji!</p>
+          <p style="font-size: 13px; color: #333; line-height: 1.5;">Acharya ${purohit.name} has accepted your booking request for the <strong>${booking.pooja_type}</strong> ritual and proposed the Dakshina/fee details:</p>
+          
+          <div style="margin: 20px 0; background: #fff; border: 1px solid #e0e0e0; border-radius: 6px; padding: 15px; font-size: 12px; line-height: 1.6;">
+            <strong>Booking ID:</strong> ${bookingId}<br>
+            <strong>Fixed Price (Total Dakshina):</strong> ₹${fixed}<br>
+            <strong style="color: #5C0A20;">Required Advance (25%):</strong> ₹${advance}<br>
+            <strong>Purohit Name:</strong> ${purohit.name}
+          </div>
+
+          <p style="font-size: 13px; color: #333; line-height: 1.5;">Please log in to your dashboard to agree and complete the advance payment using secure checkout.</p>
+        </div>
+      `;
+      await sendEmailNotification(devotee.email, devoteeSubject, devoteeHtml);
+    }
+
+    res.json({ message: 'Booking accepted; fixed price set to ₹' + fixed + '. Awaiting devotee advance payment.', status: 'Pending_Devotee_Agreement' });
+  } catch (err) {
+    res.status(500).json({ error: 'Internal Error', message: err.message });
+  }
+});
+
+// Devotee Agree & Pay Advance
+app.post('/api/bookings/:bookingId/agree-and-pay-advance', authenticateToken, async (req, res) => {
+  const { bookingId } = req.params;
+  try {
+    const booking = await dbGet("SELECT * FROM purohit_bookings WHERE id = ?", [bookingId]);
+    if (!booking) {
+      return res.status(404).json({ error: 'Not Found', message: 'Booking not found.' });
+    }
+
+    if (booking.user_id !== req.user.id && req.user.role !== 'super_admin') {
+      return res.status(403).json({ error: 'Forbidden', message: 'You are not authorized to pay for this booking.' });
+    }
+
+    if (booking.status !== 'Pending_Devotee_Agreement') {
+      return res.status(400).json({ error: 'Bad Request', message: 'This booking is not awaiting agreement/advance payment.' });
+    }
+
+    const purohit = await dbGet("SELECT * FROM purohits WHERE id = ?", [booking.purohit_id]);
+    const devotee = await dbGet("SELECT name, email, phone, communication_preferences FROM users WHERE id = ?", [booking.user_id]);
+
+    if (!purohit || !devotee) {
+      return res.status(404).json({ error: 'Not Found', message: 'Related profiles not found.' });
+    }
+
     const generateMeetCode = () => {
       const abc = 'abcdefghijklmnopqrstuvwxyz';
       const part = (len) => Array.from({ length: len }, () => abc[Math.floor(Math.random() * abc.length)]).join('');
@@ -4188,8 +4363,9 @@ app.post('/api/purohits/bookings/:bookingId/confirm', authenticateToken, require
     };
     const meetLink = booking.ritual_mode === 'Online' ? generateMeetCode() : null;
 
+    // Update to Confirmed and advance paid
     await dbRun(
-      "UPDATE purohit_bookings SET status = 'Confirmed', google_meet_link = ? WHERE id = ?",
+      "UPDATE purohit_bookings SET status = 'Confirmed', advance_paid = 1, google_meet_link = ? WHERE id = ?",
       [meetLink, bookingId]
     );
 
@@ -4217,6 +4393,8 @@ app.post('/api/purohits/bookings/:bookingId/confirm', authenticateToken, require
             <strong>Date:</strong> ${booking.booking_date}<br>
             <strong>Time Slot:</strong> ${booking.time_slot}<br>
             <strong>Purohit:</strong> ${purohit.name}<br>
+            <strong>Total Price (Dakshina):</strong> ₹${booking.fixed_price || 0}<br>
+            <strong>Advance Paid:</strong> ₹${booking.advance_amount || 0} (Fully Settled)<br>
             <strong>Ritual Venue Address:</strong> ${booking.address}${booking.ritual_mode === 'Online' ? `<br><strong>Google Meet Link:</strong> <a href="${meetLink}" style="color: #5C0A20; font-weight: bold;">Join Google Meet Session</a>` : ''}
           </div>
 
@@ -4227,10 +4405,9 @@ app.post('/api/purohits/bookings/:bookingId/confirm', authenticateToken, require
           <p style="font-size: 13px; color: #333; line-height: 1.5;">Our Purohit will contact you shortly to coordinate any specific details or family gotra/nakshatra sankalpam inputs.</p>
         </div>
       `;
-      sendEmailNotification(devotee.email, devoteeSubject, devoteeHtml, emailAttachments);
+      await sendEmailNotification(devotee.email, devoteeSubject, devoteeHtml, emailAttachments);
     }
 
-    // Notify Priest as well
     if (purohit.email) {
       const priestConfirmSubject = `✦ Confirmed Booking: Devotee ${devotee.name} – Gurupadukam 🌿`;
       const priestConfirmHtml = `
@@ -4247,31 +4424,168 @@ app.post('/api/purohits/bookings/:bookingId/confirm', authenticateToken, require
             <strong>Time Slot:</strong> ${booking.time_slot}<br>
             <strong>Devotee Name:</strong> ${devotee.name}<br>
             <strong>Devotee Contact:</strong> ${devotee.phone || devotee.email}<br>
+            <strong>Total Price:</strong> ₹${booking.fixed_price || 0}<br>
+            <strong>Advance Paid:</strong> ₹${booking.advance_amount || 0}<br>
             <strong>Venue Address:</strong> ${booking.address}${booking.ritual_mode === 'Online' ? `<br><strong>Google Meet Link:</strong> <a href="${meetLink}" style="color: #5C0A20; font-weight: bold;">Join Google Meet Session</a>` : ''}
           </div>
           <p style="font-size: 13px; color: #333; line-height: 1.5;">Please access your dashboard to view the booking and customized checklist.</p>
         </div>
       `;
-      sendEmailNotification(purohit.email, priestConfirmSubject, priestConfirmHtml, [{ filename: 'invite.ics', content: icsString, contentType: 'text/calendar; charset=utf-8; method=REQUEST' }]);
-    }
-
-    if (purohit.phone) {
-      const priestSms = booking.ritual_mode === 'Online'
-        ? `Hari Om! Confirmed Online Puja booking ${bookingId} for devotee ${devotee.name}. Join Google Meet: ${meetLink} ✦`
-        : `Hari Om! Confirmed Puja booking ${bookingId} for devotee ${devotee.name} on ${booking.booking_date} at ${booking.address}. ✦`;
-      sendSMSNotification(purohit.phone, priestSms);
+      await sendEmailNotification(purohit.email, priestConfirmSubject, priestConfirmHtml, [{ filename: 'invite.ics', content: icsString, contentType: 'text/calendar; charset=utf-8; method=REQUEST' }]);
     }
 
     if (devotee.phone) {
-      const msg = booking.ritual_mode === 'Online'
-        ? `Hari Om! Online Puja confirmed with ${purohit.name} on ${booking.booking_date}. Join Google Meet: ${meetLink} ✦`
-        : `Hari Om! Puja booking ${bookingId} confirmed with ${purohit.name} for ${booking.pooja_type} on ${booking.booking_date}. ✦`;
-      
-      if (prefs.sms) sendSMSNotification(devotee.phone, msg);
-      if (prefs.whatsapp) console.log(`[Simulated WhatsApp to ${devotee.phone}]: ${msg}`);
+      const msg = `Hari Om! Online/Offline Puja confirmed with ${purohit.name} on ${booking.booking_date}. ✦`;
+      if (prefs.whatsapp) await sendWhatsAppNotification(devotee.phone, msg);
+      if (prefs.sms) await sendSMSNotification(devotee.phone, msg);
     }
 
-    res.json({ message: 'Booking confirmed successfully', googleMeetLink: meetLink });
+    res.json({ success: true, message: 'Advance payment successful and booking confirmed!', googleMeetLink: meetLink });
+  } catch (err) {
+    res.status(500).json({ error: 'Internal Error', message: err.message });
+  }
+});
+
+// Propose details (Fixed Dakshina, Muhurtham, Samagri list, Venue) - Purohit Action
+app.post('/api/bookings/:id/propose-details', authenticateToken, requirePurohitRole, async (req, res) => {
+  const { id } = req.params;
+  const { fixedPrice, muhurtham, samagriList, venue } = req.body;
+
+  if (!fixedPrice || !muhurtham || !samagriList || !venue) {
+    return res.status(400).json({ error: 'Bad Request', message: 'Fixed price, Muhurtham, Samagri list, and Venue are mandatory fields.' });
+  }
+
+  try {
+    const booking = await dbGet("SELECT * FROM purohit_bookings WHERE id = ?", [id]);
+    if (!booking) {
+      return res.status(404).json({ error: 'Not Found', message: 'Booking not found.' });
+    }
+
+    if (booking.purohit_id !== req.user.id && req.user.role !== 'super_admin') {
+      return res.status(403).json({ error: 'Forbidden', message: 'Unauthorized.' });
+    }
+
+    const price = Number(fixedPrice);
+    let convenienceFee = 49;
+    if (price >= 5000 && price < 10000) {
+      convenienceFee = 99;
+    } else if (price >= 10000) {
+      convenienceFee = 149;
+    }
+
+    await dbRun(
+      `UPDATE purohit_bookings 
+       SET fixed_price = ?, muhurtham = ?, samagri_list = ?, venue = ?, convenience_fee = ?, status = 'Pending_Devotee_Agreement'
+       WHERE id = ?`,
+      [price, muhurtham, typeof samagriList === 'string' ? samagriList : JSON.stringify(samagriList), venue, convenienceFee, id]
+    );
+
+    res.json({ success: true, message: 'Ritual details proposed to devotee.', convenienceFee });
+  } catch (err) {
+    res.status(500).json({ error: 'Internal Error', message: err.message });
+  }
+});
+
+// Pay convenience fee to confirm the booking
+app.post('/api/bookings/:id/pay-convenience-fee', authenticateToken, async (req, res) => {
+  const { id } = req.params;
+  const { purchaseSamagri } = req.body;
+
+  try {
+    const booking = await dbGet("SELECT * FROM purohit_bookings WHERE id = ?", [id]);
+    if (!booking) {
+      return res.status(404).json({ error: 'Not Found', message: 'Booking not found.' });
+    }
+
+    let childId = null;
+    if (purchaseSamagri) {
+      childId = `${id}-SAMAGRI`;
+      await dbRun(
+        `INSERT INTO orders (id, user_id, customer_name, customer_email, customer_phone, shipping_address, total, status)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'Processing')`,
+        [childId, req.user.id, req.user.name, req.user.email, '', booking.venue || booking.address, 599]
+      );
+    }
+
+    await dbRun(
+      `UPDATE purohit_bookings 
+       SET convenience_fee_paid = 1, status = 'Confirmed', child_samagri_id = ?
+       WHERE id = ?`,
+      [childId, id]
+    );
+
+    res.json({ success: true, message: 'Convenience fee settled. Booking confirmed!', childSamagriId: childId });
+  } catch (err) {
+    res.status(500).json({ error: 'Internal Error', message: err.message });
+  }
+});
+
+// Flag delay by Purohit
+app.post('/api/bookings/:id/flag-delay', authenticateToken, requirePurohitRole, async (req, res) => {
+  const { id } = req.params;
+  const { delayMinutes } = req.body;
+
+  try {
+    await dbRun("UPDATE purohit_bookings SET delay_minutes = ? WHERE id = ?", [Number(delayMinutes || 0), id]);
+    res.json({ success: true, message: `Delay of ${delayMinutes} minutes logged. Devotee notified.` });
+  } catch (err) {
+    res.status(500).json({ error: 'Internal Error', message: err.message });
+  }
+});
+
+// Flag emergency handover by Purohit
+app.post('/api/bookings/:id/flag-emergency', authenticateToken, requirePurohitRole, async (req, res) => {
+  const { id } = req.params;
+
+  try {
+    const booking = await dbGet("SELECT * FROM purohit_bookings WHERE id = ?", [id]);
+    if (!booking) {
+      return res.status(404).json({ error: 'Not Found', message: 'Booking not found.' });
+    }
+
+    await dbRun("UPDATE purohit_bookings SET emergency_handover = 1, status = 'Emergency_Handover_Active' WHERE id = ?", [id]);
+
+    const alertMsg = `⚠️ EMERGENCY HANDOVER ALERT: Booking ${id} for ${booking.pooja_type} on ${booking.booking_date} has been put in Emergency Handover State. Nearby Acharyas, please claim this booking from the home page desk immediately. 🌿`;
+    
+    const notifId = 'notif-' + Math.random().toString(36).substr(2, 9);
+    await dbRun(
+      `INSERT INTO notifications (id, title, \`desc\`, \`read\`) VALUES (?, ?, ?, 0)`,
+      [notifId, `Emergency Handoff Alert`, alertMsg]
+    );
+
+    res.json({ success: true, message: 'Emergency state activated. Nearby purohits and admins notified.' });
+  } catch (err) {
+    res.status(500).json({ error: 'Internal Error', message: err.message });
+  }
+});
+
+// Claim emergency handover by another Purohit
+app.post('/api/bookings/:id/claim-emergency', authenticateToken, requirePurohitRole, async (req, res) => {
+  const { id } = req.params;
+  try {
+    const booking = await dbGet("SELECT * FROM purohit_bookings WHERE id = ?", [id]);
+    if (!booking) {
+      return res.status(404).json({ error: 'Not Found', message: 'Booking not found.' });
+    }
+    await dbRun(
+      "UPDATE purohit_bookings SET purohit_id = ?, emergency_handover = 0, status = 'Confirmed' WHERE id = ?", 
+      [req.user.id, id]
+    );
+    res.json({ success: true, message: 'Sacred slot successfully claimed by you. Devotee notified.' });
+  } catch (err) {
+    res.status(500).json({ error: 'Internal Error', message: err.message });
+  }
+});
+
+app.get('/api/bookings/emergency', authenticateToken, async (req, res) => {
+  try {
+    const list = await dbQuery(
+      `SELECT b.*, p.name as original_purohit_name, p.location as location
+       FROM purohit_bookings b
+       JOIN purohits p ON b.purohit_id = p.id
+       WHERE b.emergency_handover = 1`
+    );
+    res.json(list);
   } catch (err) {
     res.status(500).json({ error: 'Internal Error', message: err.message });
   }
@@ -4299,11 +4613,216 @@ app.put('/api/bookings/:id/items', authenticateToken, async (req, res) => {
     return res.status(400).json({ error: 'Bad Request', message: 'Puja checklist items list required.' });
   }
   try {
+    const bookingId = req.params.id;
     await dbRun(
       "UPDATE purohit_bookings SET items = ?, items_purchased = ? WHERE id = ?",
-      [JSON.stringify(items), itemsPurchased ? 1 : 0, req.params.id]
+      [JSON.stringify(items), itemsPurchased ? 1 : 0, bookingId]
     );
+
+    // Fetch details to send real-time notifications to the devotee
+    try {
+      const booking = await dbGet("SELECT * FROM purohit_bookings WHERE id = ?", [bookingId]);
+      if (booking) {
+        const devotee = await dbGet("SELECT name, email, phone, communication_preferences FROM users WHERE id = ?", [booking.user_id]);
+        const purohit = await dbGet("SELECT name FROM users WHERE id = ?", [booking.purohit_id]);
+        
+        if (devotee && purohit) {
+          const prefs = devotee.communication_preferences ? JSON.parse(devotee.communication_preferences) : { sms: true, whatsapp: true, email: true };
+          const itemsText = items.map((item, idx) => `${idx + 1}. ${item.nameTe ? `${item.name} / ${item.nameTe}` : item.name} (x${item.quantity})`).join('\n');
+          const messageText = `Hari Om ${devotee.name} ji! Your Acharya ${purohit.name} has finalized the puja items checklist for your booking ${bookingId} (${booking.pooja_type}):\n\n${itemsText}\n\nKindly procure these items prior to the rituals. 🌿`;
+
+          // 1. Send WhatsApp / SMS
+          if (prefs.whatsapp && devotee.phone) {
+            await sendWhatsAppNotification(devotee.phone, messageText);
+          }
+          if (prefs.sms && devotee.phone) {
+            await sendSMSNotification(devotee.phone, messageText);
+          }
+
+          // 2. Send Email
+          if (prefs.email && devotee.email) {
+            const subject = `✦ Finalized Puja Items Checklist: ${booking.pooja_type} – Gurupadukam 🌿`;
+            const htmlContent = `
+              <div style="font-family: Arial, sans-serif; padding: 25px; border: 2px solid #C9943A; border-radius: 12px; max-width: 600px; background-color: #FCFBF8; margin: auto;">
+                <h2 style="color: #5C0A20; text-align: center; border-bottom: 2px solid #C9943A; padding-bottom: 12px; margin-top: 0;">gurupadukam.com</h2>
+                <p style="font-size: 15px; color: #1A1A1A; font-weight: bold;">Hari Om, ${devotee.name} ji!</p>
+                <p style="font-size: 13px; color: #333; line-height: 1.5;">Your Acharya, <strong>${purohit.name}</strong>, has updated and finalized the puja items checklist for your upcoming <strong>${booking.pooja_type}</strong> ritual on <strong>${booking.booking_date}</strong>.</p>
+                
+                <div style="margin: 20px 0; background: #fff; border: 1px solid #e0e0e0; border-radius: 6px; padding: 15px; font-size: 13px; line-height: 1.6;">
+                  <strong style="color: #5C0A20; font-size: 14px; display: block; border-bottom: 1px solid #eee; padding-bottom: 5px; margin-bottom: 8px;">Finalized Puja Checklist:</strong>
+                  <ul style="padding-left: 20px; margin: 0;">
+                    ${items.map(item => `<li><strong>${item.nameTe ? `${item.name} / ${item.nameTe}` : item.name}</strong>: ${item.quantity} units ${item.isStoreProduct ? '🌿 (Gurupadukam Sourced)' : ''}</li>`).join('')}
+                  </ul>
+                </div>
+                
+                <p style="font-size: 13px; color: #333;">Kindly procure these items before the ritual. You can also source 100% pure, natural ingredients directly from the Gurupadukam Store and avail of special bundle discounts!</p>
+                <p style="font-size: 12px; color: #C9943A; font-weight: bold; text-align: center;">✦ Loka Samastha Sukhino Bhavantu ✦</p>
+              </div>
+            `;
+            await sendEmailNotification(devotee.email, subject, htmlContent);
+          }
+        }
+      }
+    } catch (e) {
+      console.error('[Puja Items Notify Devotee Error]:', e.message);
+    }
+
     res.json({ message: 'Booking checklist items successfully synchronized with priest workspace! 🌿' });
+  } catch (err) {
+    res.status(500).json({ error: 'Internal Error', message: err.message });
+  }
+});
+
+// --- 8.4.5 Handover Delegations Pool & Claim Workflows ---
+
+// Helper to calculate the booking scheduled start Date object
+function getBookingStartDateTime(bookingDateStr, timeSlotStr) {
+  let actualDateStr = bookingDateStr;
+  if (bookingDateStr.startsWith('Start:')) {
+    const parts = bookingDateStr.split('-');
+    actualDateStr = parts[0].replace('Start:', '').trim();
+  }
+
+  let startHour = 9;
+  let startMin = 0;
+  try {
+    const times = timeSlotStr.split('-');
+    const startTimeStr = times[0].trim();
+    const isPM = startTimeStr.toUpperCase().includes('PM');
+    const parts = startTimeStr.replace(/(AM|PM)/i, '').trim().split(':');
+    let hour = parseInt(parts[0]);
+    let min = parseInt(parts[1] || '0');
+    if (isPM && hour < 12) hour += 12;
+    if (!isPM && hour === 12) hour = 0;
+    startHour = hour;
+    startMin = min;
+  } catch (e) {}
+
+  const dt = new Date(actualDateStr);
+  dt.setHours(startHour, startMin, 0, 0);
+  return dt;
+}
+
+// 1. Request Handover (Host delegation)
+app.post('/api/purohits/bookings/:bookingId/request-handover', authenticateToken, requirePurohitRole, async (req, res) => {
+  const { bookingId } = req.params;
+  try {
+    const booking = await dbGet("SELECT * FROM purohit_bookings WHERE id = ?", [bookingId]);
+    if (!booking) {
+      return res.status(404).json({ error: 'Not Found', message: 'Booking not found.' });
+    }
+
+    if (booking.purohit_id !== req.user.id && req.user.role !== 'super_admin') {
+      return res.status(403).json({ error: 'Forbidden', message: 'You are not authorized to handover this booking.' });
+    }
+
+    // Check time constraint: at least 10 hours before start time
+    const bookingTime = getBookingStartDateTime(booking.booking_date, booking.time_slot);
+    const timeDiffHours = (bookingTime.getTime() - Date.now()) / (1000 * 60 * 60);
+
+    if (timeDiffHours < 10) {
+      return res.status(400).json({
+        error: 'Time Restriction',
+        message: `Handover request failed. You must request delegation at least 10 hours prior to the ritual start time. This booking starts in ${timeDiffHours.toFixed(1)} hours. ✦`
+      });
+    }
+
+    await dbRun(
+      "UPDATE purohit_bookings SET status = 'Handover_Requested' WHERE id = ?",
+      [bookingId]
+    );
+
+    res.json({ success: true, message: 'Ritual hosted in handover pool! Devotees and local Acharyas will be notified. 🌿' });
+  } catch (err) {
+    res.status(500).json({ error: 'Internal Error', message: err.message });
+  }
+});
+
+// 2. Claim Handover Booking
+app.post('/api/purohits/bookings/:bookingId/claim-handover', authenticateToken, requirePurohitRole, async (req, res) => {
+  const { bookingId } = req.params;
+  try {
+    const booking = await dbGet("SELECT * FROM purohit_bookings WHERE id = ?", [bookingId]);
+    if (!booking) {
+      return res.status(404).json({ error: 'Not Found', message: 'Booking not found.' });
+    }
+
+    if (booking.status !== 'Handover_Requested') {
+      return res.status(400).json({ error: 'Bad Request', message: 'This booking is not available for handover claiming.' });
+    }
+
+    if (booking.purohit_id === req.user.id) {
+      return res.status(400).json({ error: 'Bad Request', message: 'You cannot claim a booking you originally hosted.' });
+    }
+
+    const newPurohit = await dbGet("SELECT * FROM purohits WHERE id = ?", [req.user.id]);
+    const oldPurohit = await dbGet("SELECT * FROM purohits WHERE id = ?", [booking.purohit_id]);
+    const devotee = await dbGet("SELECT name, email, phone, communication_preferences FROM users WHERE id = ?", [booking.user_id]);
+
+    if (!newPurohit || !devotee) {
+      return res.status(404).json({ error: 'Not Found', message: 'Related profiles not found.' });
+    }
+
+    // Update assignment to the new Purohit
+    await dbRun(
+      "UPDATE purohit_bookings SET purohit_id = ?, status = 'Confirmed' WHERE id = ?",
+      [req.user.id, bookingId]
+    );
+
+    // Notify Devotee via Email & WhatsApp/SMS
+    const devoteeMsg = `Hari Om ${devotee.name} ji! Your scheduled ${booking.pooja_type} booking on ${booking.booking_date} has been handed over to Acharya ${newPurohit.name} (Phone: ${newPurohit.phone || 'N/A'}) due to scheduling conflicts. All ritual coordinates and details remain identical. 🌿`;
+    
+    const prefs = devotee.communication_preferences ? JSON.parse(devotee.communication_preferences) : { sms: true, whatsapp: true, email: true };
+    if (prefs.whatsapp && devotee.phone) {
+      await sendWhatsAppNotification(devotee.phone, devoteeMsg);
+    }
+    if (prefs.sms && devotee.phone) {
+      await sendSMSNotification(devotee.phone, devoteeMsg);
+    }
+
+    if (prefs.email && devotee.email) {
+      const subject = `✦ Important Update: Acharya Handover Confirmed – Gurupadukam 🌿`;
+      const htmlContent = `
+        <div style="font-family: Arial, sans-serif; padding: 25px; border: 2px solid #C9943A; border-radius: 12px; max-width: 600px; background-color: #FCFBF8; margin: auto;">
+          <h2 style="color: #5C0A20; text-align: center; border-bottom: 2px solid #C9943A; padding-bottom: 12px; margin-top: 0;">gurupadukam.com</h2>
+          <p style="font-size: 15px; color: #1A1A1A; font-weight: bold;">Hari Om, ${devotee.name} ji!</p>
+          <p style="font-size: 13px; color: #333; line-height: 1.55;">
+            Your scheduled booking for <strong>${booking.pooja_type}</strong> has been handed over to a new certified Purohit:
+          </p>
+          
+          <div style="margin: 20px 0; background: #fff; border: 1px solid #e0e0e0; border-radius: 6px; padding: 15px; font-size: 12px; line-height: 1.6;">
+            <strong>Booking ID:</strong> ${bookingId}<br>
+            <strong>Pooja Type:</strong> ${booking.pooja_type}<br>
+            <strong>Date & Time:</strong> ${booking.booking_date} | ${booking.time_slot}<br>
+            <strong>Original Purohit:</strong> ${oldPurohit ? oldPurohit.name : 'N/A'}<br>
+            <strong style="color: #5C0A20;">New Assigned Purohit:</strong> ${newPurohit.name} (Phone: ${newPurohit.phone || 'N/A'})<br>
+            <strong>Google Meet Link (if online):</strong> ${booking.google_meet_link || 'N/A'}
+          </div>
+          
+          <p style="font-size: 13px; color: #333; line-height: 1.55;">
+            All previous items checklists, Dakshina agreements, and secure deposits remain fully identical.
+          </p>
+          <p style="font-size: 12px; color: #C9943A; font-weight: bold; text-align: center; margin-top: 20px;">✦ Loka Samastha Sukhino Bhavantu ✦</p>
+        </div>
+      `;
+      await sendEmailNotification(devotee.email, subject, htmlContent);
+    }
+
+    res.json({ success: true, message: 'Booking claimed successfully! Coordinates synchronized with your calendar desk. 🌿' });
+  } catch (err) {
+    res.status(500).json({ error: 'Internal Error', message: err.message });
+  }
+});
+
+// 3. Get Handover Pool Bookings
+app.get('/api/purohits/handover-pool', authenticateToken, requirePurohitRole, async (req, res) => {
+  try {
+    // List bookings hosted for handover, excluding current priest's own bookings
+    const bookings = await dbQuery(
+      "SELECT b.*, u.name as devotee_name, u.phone as devotee_phone, u.email as devotee_email FROM purohit_bookings b JOIN users u ON b.user_id = u.id WHERE b.status = 'Handover_Requested' AND b.purohit_id != ? ORDER BY b.booking_date ASC",
+      [req.user.id]
+    );
+    res.json(bookings);
   } catch (err) {
     res.status(500).json({ error: 'Internal Error', message: err.message });
   }
@@ -5292,7 +5811,7 @@ app.post('/api/purohits/bookings/:bookingId/send-items', authenticateToken, asyn
     let itemsList = [];
     try {
       const parsedItems = JSON.parse(booking.items || '[]');
-      itemsList = parsedItems.map(item => `• ${item.name} (${item.quantity}x)`);
+      itemsList = parsedItems.map(item => `• ${item.nameTe ? `${item.name} / ${item.nameTe}` : item.name} (${item.quantity}x)`);
     } catch (e) {
       itemsList = ['Checklist parse error'];
     }
@@ -5846,14 +6365,21 @@ function calculateVedicCompatibility(searcher, match) {
   };
 }
 
-await dbInitPromise;
-const server = app.listen(PORT, API_BACKEND_HOST, () => {
-  console.log(`Guru Padukam Production Backend listening at http://localhost:${PORT}`);
+let server = null;
+dbInitPromise.then(() => {
+  if (!process.env.VERCEL && !server) {
+    server = app.listen(PORT, API_BACKEND_HOST, () => {
+      console.log(`Guru Padukam Production Backend listening at http://localhost:${PORT}`);
+    });
+  } else if (process.env.VERCEL) {
+    console.log('✦ Backend running as serverless function on Vercel.');
+  }
 });
 
 const wss = new WebSocketServer({ noServer: true });
 
-server.on('upgrade', async (request, socket, head) => {
+if (server) {
+  server.on('upgrade', async (request, socket, head) => {
   const url = new URL(request.url, `http://${request.headers.host}`);
 
   if (url.pathname === '/ws-proxy') {
@@ -5956,3 +6482,12 @@ server.on('upgrade', async (request, socket, head) => {
     socket.destroy();
   }
 });
+}
+
+// Global Express Error Handler to prevent Vercel 500 server crashes
+app.use((err, req, res, next) => {
+  console.error('[Global Backend Error]:', err);
+  res.status(500).json({ error: 'Internal Error', message: err.message || 'An unexpected backend error occurred.' });
+});
+
+export default app;

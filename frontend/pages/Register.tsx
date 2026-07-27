@@ -4,11 +4,14 @@ import { useAppContext } from '../context/AppContext';
 import { LOGO_URL, handleFileToBase64 } from '../constants';
 import { Mail, Lock, Phone, ArrowRight, User as UserIcon, ShieldCheck, Award, MapPin, IndianRupee, Image, CheckCircle2, Flame, HeartHandshake, X } from 'lucide-react';
 import { ImageUploadField } from '../components/ImageUploadField';
+import { auth as firebaseAuth, isFirebaseConfigured } from '../context/FirebaseConfig';
+import { RecaptchaVerifier, signInWithPhoneNumber, ConfirmationResult } from 'firebase/auth';
 
 export const Register: React.FC = () => {
-  const { language, setLanguage, t, registerUser, error, isLoading, user } = useAppContext();
+  const { language, setLanguage, t, registerUser, error, isLoading, setIsLoading, user } = useAppContext();
   const navigate = useNavigate();
   const locationState = useLocation();
+  const from = (locationState.state as any)?.from?.pathname || '/';
   const [role, setRole] = useState<'user' | 'purohit' | 'admin' | 'cottage_partner'>('user');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -35,11 +38,17 @@ export const Register: React.FC = () => {
   const [debugOtpCode, setDebugOtpCode] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [transactionId, setTransactionId] = useState('');
+  const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
 
   const [partnerApplied, setPartnerApplied] = useState(false);
   const [appliedRoleLabel, setAppliedRoleLabel] = useState('');
   const [appliedName, setAppliedName] = useState('');
   const [appliedHub, setAppliedHub] = useState('');
+
+  // Added Core Areas & Custom Location states
+  const [selectedCoreAreas, setSelectedCoreAreas] = useState<string[]>([]);
+  const [primaryCoreArea, setPrimaryCoreArea] = useState('');
+  const [customLocation, setCustomLocation] = useState('');
 
   // Priest / Admin specific fields
   const [location, setLocation] = useState('Hyderabad');
@@ -137,20 +146,12 @@ export const Register: React.FC = () => {
     }
   }, [showStampSuccess]);
 
-  const handleSendOtp = async () => {
-    if (!phone || phone.length < 10) {
-      setLocalError('Please enter a valid 10-digit mobile number first.');
-      return;
-    }
-    setOtpSending(true);
-    setLocalError(null);
-    setLocalSuccess(null);
-
+  const fallbackSendOtp = async (formattedPhone: string) => {
     try {
       const res = await fetch('/api/auth/otp/send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone, purpose: 'register' })
+        body: JSON.stringify({ phone: formattedPhone, purpose: 'register' })
       });
       const data = await res.json();
       if (res.ok) {
@@ -166,7 +167,53 @@ export const Register: React.FC = () => {
       }
     } catch (err) {
       setLocalError('Server connection failed.');
-    } finally {
+    }
+  };
+
+  const handleSendOtp = async () => {
+    if (!phone || phone.trim().length < 10) {
+      setLocalError('Please enter a valid mobile number first.');
+      return;
+    }
+    setOtpSending(true);
+    setLocalError(null);
+    setLocalSuccess(null);
+
+    let formattedPhone = phone.trim();
+    if (!formattedPhone.startsWith('+')) {
+      if (formattedPhone.length === 10) {
+        formattedPhone = `+91${formattedPhone}`;
+      } else {
+        setLocalError('Please include your country code (e.g. +91 9949730175).');
+        setOtpSending(false);
+        return;
+      }
+    }
+
+    if (isFirebaseConfigured && firebaseAuth) {
+      try {
+        let container = document.getElementById('recaptcha-container-register');
+        if (!container) {
+          container = document.createElement('div');
+          container.id = 'recaptcha-container-register';
+          document.body.appendChild(container);
+        }
+        const verifier = new RecaptchaVerifier(firebaseAuth, 'recaptcha-container-register', {
+          size: 'invisible'
+        });
+        const confirmation = await signInWithPhoneNumber(firebaseAuth, formattedPhone, verifier);
+        setConfirmationResult(confirmation);
+        setOtpSent(true);
+        setLocalSuccess('Firebase SMS verification code sent. Please check your phone.');
+      } catch (err: any) {
+        console.error('Firebase Auth SMS send failed, falling back to simulator:', err);
+        setLocalError(`Firebase SMS failed: ${err.message || 'Verification setup error'}. Trying local fallback...`);
+        await fallbackSendOtp(formattedPhone);
+      } finally {
+        setOtpSending(false);
+      }
+    } else {
+      await fallbackSendOtp(formattedPhone);
       setOtpSending(false);
     }
   };
@@ -180,7 +227,8 @@ export const Register: React.FC = () => {
     setLocalError(null);
     setLocalSuccess(null);
     try {
-      const res = await fetch('/api/auth/email-code/send', {
+      const backendBase = window.location.hostname === 'gurupadukam.com' ? 'https://gurupadukam-com-backend.vercel.app' : '';
+      const res = await fetch(`${backendBase}/api/auth/email-login/send`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, purpose: 'register' })
@@ -212,8 +260,27 @@ export const Register: React.FC = () => {
     setIsLoading(true);
 
     try {
-      const finalSpecialization = `${specialization} | Exp: ${experience} | Patasala: ${patasala}`;
+      let firebaseToken: string | undefined = undefined;
+      if (devoteeAuthMethod === 'phone' && confirmationResult) {
+        try {
+          const userCredential = await confirmationResult.confirm(otpCode);
+          firebaseToken = await userCredential.user.getIdToken();
+        } catch (err: any) {
+          console.error('Firebase OTP verify failed during payment completion:', err);
+          setLocalError(`Firebase OTP verification failed: ${err.message || err}`);
+          setPaymentCompleted(false);
+          setIsLoading(false);
+          return;
+        }
+      }
+
+      const coreAreasStr = selectedCoreAreas.join(', ');
+      const specializationStr = [coreAreasStr, primaryCoreArea].filter(Boolean).join('; ');
+      const finalSpecialization = role === 'purohit'
+        ? `${specializationStr} | Exp: ${experience} | Patasala: ${patasala}`
+        : `${specialization} | Exp: ${experience} | Patasala: ${patasala}`;
       const activePortfolio = portfolioImages.filter(url => url.trim().length > 0);
+      const finalLocation = location === 'Other' ? customLocation : location;
 
       const result = await registerUser(
         name,
@@ -221,7 +288,7 @@ export const Register: React.FC = () => {
         password,
         phone,
         role,
-        location,
+        finalLocation,
         finalSpecialization,
         Number(fee),
         image,
@@ -230,7 +297,7 @@ export const Register: React.FC = () => {
         undefined,
         devoteeAuthMethod === 'phone' ? otpCode : undefined,
         devoteeAuthMethod === 'email' ? emailCode : undefined,
-        undefined,
+        firebaseToken,
         bio,
         credentials,
         activePortfolio,
@@ -313,16 +380,34 @@ export const Register: React.FC = () => {
     }
 
     if (role === 'purohit') {
-      if (!govIdNumber || govIdNumber.trim().length < 4) {
+      if (!govIdNumber || govIdNumber.trim().length === 0) {
         errors.govIdNumber = 'Please enter your Government ID number.';
-      } else if (govIdType === 'Aadhaar Card') {
-        const cleanAadhaar = govIdNumber.replace(/[\s-]/g, '');
-        if (!/^\d{12}$/.test(cleanAadhaar)) {
-          errors.govIdNumber = 'Aadhaar Card number must be exactly 12 numeric digits.';
+      } else {
+        const cleanId = govIdNumber.replace(/[\s-]/g, '');
+        if (govIdType === 'Aadhaar Card') {
+          if (!/^\d{12}$/.test(cleanId)) {
+            errors.govIdNumber = 'Aadhaar Card number must be exactly 12 numeric digits.';
+          }
+        } else if (govIdType === 'Driving License') {
+          if (!/^[a-zA-Z0-9]{15}$/.test(cleanId)) {
+            errors.govIdNumber = 'Driving License must be exactly 15 alphanumeric characters.';
+          }
+        } else if (govIdType === 'PAN Card') {
+          if (!/^[a-zA-Z5-9a-zA-Z0-9]{10}$/.test(cleanId)) {
+            errors.govIdNumber = 'PAN Card must be exactly 10 alphanumeric characters.';
+          }
+        } else if (govIdType === 'Passport') {
+          if (!/^[a-zA-Z0-9]{8}$/.test(cleanId)) {
+            errors.govIdNumber = 'Passport number must be exactly 8 alphanumeric characters.';
+          }
+        } else if (govIdType === 'Voter ID') {
+          if (!/^[a-zA-Z0-9]{10}$/.test(cleanId)) {
+            errors.govIdNumber = 'Voter ID must be exactly 10 alphanumeric characters.';
+          }
         }
       }
-      if (!govIdImage || govIdImage.trim().length === 0) {
-        errors.govIdImage = 'Please select or upload your Government ID image document.';
+      if (!govIdImage || govIdImage.trim().length === 0 || govIdImage === '/images/auth/aadhaar_mock.png') {
+        errors.govIdImage = 'Please upload your actual Government ID card photo.';
       }
       if (!bio || bio.trim().length < 10) {
         errors.bio = 'Please enter a brief biography (minimum 10 characters).';
@@ -363,10 +448,22 @@ export const Register: React.FC = () => {
     }
 
     let firebaseToken: string | undefined = undefined;
+    if (devoteeAuthMethod === 'phone' && confirmationResult) {
+      try {
+        const userCredential = await confirmationResult.confirm(otpCode);
+        firebaseToken = await userCredential.user.getIdToken();
+      } catch (err: any) {
+        console.error('Firebase OTP verify failed:', err);
+        setLocalError(`Firebase OTP verification failed: ${err.message || err}`);
+        return;
+      }
+    }
 
     // Bundling extra parameters elegantly into strings for maximum DB compatibility
+    const coreAreasStr = selectedCoreAreas.join(', ');
+    const specializationStr = [coreAreasStr, primaryCoreArea].filter(Boolean).join('; ');
     const finalSpecialization = role === 'purohit'
-      ? `${specialization} | Exp: ${experience} | Patasala: ${patasala} | Cert Doc: ${certImage}`
+      ? `${specializationStr} | Exp: ${experience} | Patasala: ${patasala} | Cert Doc: ${certImage}`
       : undefined;
 
     const finalCottageAddress = role === 'cottage_partner'
@@ -377,7 +474,7 @@ export const Register: React.FC = () => {
       ? JSON.stringify({ street, city, state, pincode })
       : (role === 'admin'
         ? `${location} | Hours: ${hubHours} | Delivery Capacity: ${hubCoverage} | Partner ID Doc: ${hubLicense}`
-        : location);
+        : (location === 'Other' ? customLocation : location));
 
     const result = await registerUser(
       name,
@@ -786,6 +883,8 @@ export const Register: React.FC = () => {
                         {otpSending ? 'Sending...' : 'Send OTP'}
                       </button>
                     </div>
+                    {/* Invisible anti-spam container for registration page */}
+                    <div id="recaptcha-container-register" className="my-1"></div>
                     {fieldErrors.phone && <p className="text-red-600 text-[10px] font-semibold mt-1 text-left">⚠️ {fieldErrors.phone}</p>}
                     <div className="relative mt-2" id="reg-otpCode">
                       <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -911,8 +1010,22 @@ export const Register: React.FC = () => {
                         <option value="Hyderabad">Hyderabad Hub</option>
                         <option value="Bengaluru">Bengaluru Hub</option>
                         <option value="Chennai">Chennai Hub</option>
+                        <option value="Other">Other Location (Specify below)</option>
                       </select>
                     </div>
+                    {location === 'Other' && (
+                      <div className="mt-2 animate-fade-in">
+                        <label className="block text-[10px] font-bold text-gray-500 mb-1 font-cinzel">Specify Location Name</label>
+                        <input
+                          type="text"
+                          required
+                          value={customLocation}
+                          onChange={(e) => setCustomLocation(e.target.value)}
+                          className="block w-full px-3 py-2 border border-gold/30 text-gray-900 focus:outline-none focus:ring-1 focus:ring-maroon focus:border-maroon sm:text-sm bg-white rounded-lg"
+                          placeholder="e.g. Tirupati, Mumbai, etc."
+                        />
+                      </div>
+                    )}
                   </div>
 
                   <div id="reg-fee">
@@ -934,22 +1047,81 @@ export const Register: React.FC = () => {
                   </div>
                 </div>
 
-                <div id="reg-specialization">
-                  <label className="block text-xs font-bold text-gray-600 mb-1 font-cinzel">Ritual Specializations / Core Expertise</label>
-                  <div className="relative">
-                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                      <Award className="h-4 w-4 text-maroon" />
-                    </div>
-                    <input
-                      type="text"
-                      required
-                      value={specialization}
-                      onChange={(e) => setSpecialization(e.target.value)}
-                      className={`block w-full pl-10 pr-3 py-2.5 border text-gray-900 focus:outline-none focus:ring-1 focus:ring-maroon focus:border-maroon sm:text-sm bg-white rounded-lg ${fieldErrors.specialization ? 'border-red-500 bg-red-50/10' : 'border-gold/30'}`}
-                      placeholder="e.g. Satyanarayana Vratam, Upanayanam, Vivaham"
-                    />
+                <div className="space-y-2">
+                  <label className="block text-xs font-bold text-gray-600 mb-1 font-cinzel">Select Specialized Rituals of Expertise</label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 bg-white border border-gold/20 rounded-lg p-3 max-h-48 overflow-y-auto">
+                    {[
+                      { key: 'ritual_ganapati_pooja', label: 'Ganapati Pooja' },
+                      { key: 'ritual_punyahavachanam', label: 'Punyaha Vachanam' },
+                      { key: 'ritual_gruhapravesham', label: 'Gruhapravesham' },
+                      { key: 'ritual_gruha_satyanarayana', label: 'Gruhapravesham & Satyanarayana Swamy Vratham' },
+                      { key: 'ritual_gruha_homam_vratham', label: 'Gruhapravesham, Homam & Vratham' },
+                      { key: 'ritual_gruha_marriage_homam_vratham', label: 'Gruhapravesham, Inti Lagnam, Homam & Vratham' },
+                      { key: 'ritual_shankusthapana_bhumi', label: 'Shankusthapana / Bhumi Pooja' },
+                      { key: 'ritual_vyapara_prarambham', label: 'Vyapara Prarambham' },
+                      { key: 'ritual_ganapati_homam', label: 'Ganapati Homam' },
+                      { key: 'ritual_nakshatra_shanti', label: 'Nakshatra Shanti' },
+                      { key: 'ritual_nischithartham', label: 'Nischithartham' },
+                      { key: 'ritual_upanayanam', label: 'Upanayanam' },
+                      { key: 'ritual_vivaham', label: 'Vivaham' },
+                      { key: 'ritual_samagra_navagraha', label: 'Samagra Navagraha Pooja (Homam)' },
+                      { key: 'ritual_chandi_homam', label: 'Chandi Homam' },
+                      { key: 'ritual_poolu_pandlu', label: 'Poolu & Pandlu' },
+                      { key: 'ritual_pelli_bride', label: 'Pelli (Bride Side)' },
+                      { key: 'ritual_pelli_groom', label: 'Pelli (Groom Side)' },
+                      { key: 'ritual_abhdikam', label: 'Abdhikam' },
+                      { key: 'ritual_namakaranam', label: 'Namakaranam' },
+                      { key: 'ritual_annaprasana', label: 'Annaprasana' },
+                      { key: 'ritual_kesha_khandanam', label: 'Kesha Khandanam' },
+                      { key: 'ritual_karnavedha', label: 'Karnavedha' },
+                      { key: 'ritual_akshara_sweekaram', label: 'Akshara Sweekaram' },
+                      { key: 'ritual_varalakshmi_vratham', label: 'Varalakshmi Vratham' },
+                      { key: 'ritual_devata_kalyanam', label: 'Devata Kalyanam' },
+                      { key: 'ritual_sudarshana_homam', label: 'Sudarshana Homam' },
+                      { key: 'ritual_guru_pooja', label: 'Guru Pooja' },
+                      { key: 'ritual_shata_rudrabhishekam', label: 'Shata Rudrabhishekam' },
+                      { key: 'ritual_rudrabhishekam', label: 'Rudrabhishekam' },
+                      { key: 'ritual_rudra_havanam', label: 'Rudra Havanam' },
+                      { key: 'ritual_pooja_abhishekam_homam', label: 'Pooja, Abhishekam & Homam' },
+                      { key: 'ritual_navagraha_abhishekam', label: 'Navagraha Abhishekam' },
+                      { key: 'ritual_satyadeva_vratham', label: 'Sri Satyanarayana Swamy Vratham' },
+                      { key: 'ritual_shani_tila_tailabhishekam', label: 'Shani Tila, Tailabhishekam' },
+                      { key: 'ritual_anjaneya_abhishekam', label: 'Anjaneya Swamy Abhishekam' },
+                      { key: 'ritual_sahasra_modaka', label: 'Sahasra Modaka Ganapati Homam' },
+                      { key: 'ritual_custom', label: 'Other Custom Ritual Ceremony' }
+                    ].map(item => {
+                      const isChecked = selectedCoreAreas.includes(item.label);
+                      return (
+                        <label key={item.key} className="flex items-center gap-2 text-xs text-gray-700 cursor-pointer hover:text-maroon transition-colors py-0.5">
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={() => {
+                              if (isChecked) {
+                                setSelectedCoreAreas(selectedCoreAreas.filter(a => a !== item.label));
+                              } else {
+                                setSelectedCoreAreas([...selectedCoreAreas, item.label]);
+                              }
+                            }}
+                            className="rounded border-gold/30 text-maroon focus:ring-maroon"
+                          />
+                          <span>{t(item.key)}</span>
+                        </label>
+                      );
+                    })}
                   </div>
-                  {fieldErrors.specialization && <p className="text-red-650 text-[10px] font-semibold mt-1">⚠️ {fieldErrors.specialization}</p>}
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-xs font-bold text-gray-600 mb-1 font-cinzel">Primary Core Specialty Details</label>
+                  <textarea
+                    required
+                    value={primaryCoreArea}
+                    onChange={(e) => setPrimaryCoreArea(e.target.value)}
+                    rows={2}
+                    className="block w-full px-3 py-2 border border-gold/30 text-gray-900 focus:outline-none focus:ring-1 focus:ring-maroon focus:border-maroon sm:text-sm bg-white rounded-lg font-garamond"
+                    placeholder="e.g. Specialist in Rigvedic Vivaha rituals and Shanti Graha Homams..."
+                  />
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1523,13 +1695,13 @@ export const Register: React.FC = () => {
         </div>
       )}
 
-      {/* ₹11 Registration Fee Payment Modal */}
+      {/* ₹1 Bank & UPI Verification Payment Modal */}
       {showPaymentModal && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-white border-2 border-gold rounded-2xl shadow-2xl max-w-md w-full overflow-hidden animate-scale-up relative">
             <div className="bg-gradient-to-r from-maroon to-maroon-md p-6 text-white text-center relative">
               <h3 className="font-cinzel text-lg font-bold tracking-wider text-gold">🕉️ VAIDIKA PUROHITHA PEETHAM</h3>
-              <p className="text-xs text-gold-pale uppercase tracking-widest mt-1">Sacred Registration Portal</p>
+              <p className="text-xs text-gold-pale uppercase tracking-widest mt-1">₹1 Bank & UPI Account Verification</p>
               <button 
                 onClick={() => setShowPaymentModal(false)}
                 className="absolute top-4 right-4 text-white/70 hover:text-white"
@@ -1538,60 +1710,53 @@ export const Register: React.FC = () => {
               </button>
             </div>
 
-            <div className="p-6 space-y-5 text-center font-sans">
-              <div className="space-y-1">
-                <h4 className="font-cinzel text-sm font-bold text-gray-800">Purohitha Registration Amount</h4>
-                <p className="font-garamond text-[11px] text-gray-500 leading-relaxed">
-                  Scan the QR code below using any UPI App (GPay, PhonePe, Paytm, BHIM) to transfer the token Dakshina amount of **₹11** to secure your Purohitha profile page.
+            <div className="p-6 space-y-4 text-center font-sans">
+              <div className="space-y-1 text-left">
+                <h4 className="font-cinzel text-xs font-bold text-[#5C0A20] uppercase">Admin Audit & UPI Account Verification</h4>
+                <p className="font-garamond text-xs text-gray-600 leading-relaxed">
+                  To prevent fraudulent profiles, pay a token **₹1** via UPI (GPay, PhonePe, Paytm, BHIM) to record your verified UPI VPA ID. Your Aadhaar ID and live profile photo will be submitted for Admin Audit before being published live on <strong>gurupaduka.com</strong>.
                 </p>
               </div>
 
               {/* UPI QR Code */}
-              <div className="bg-[#FAF8F5] border border-gold/20 p-4 rounded-xl inline-block mx-auto shadow-inner relative group">
+              <div className="bg-[#FAF8F5] border border-gold/20 p-3.5 rounded-xl inline-block mx-auto shadow-inner relative group">
                 <img
-                  src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(`upi://pay?pa=care.gurupadukam@okaxis&pn=Gurupadukam&am=11&cu=INR&tn=Purohitha%20Registration%20${name}`)}`}
+                  src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(`upi://pay?pa=care.gurupadukam@okaxis&pn=GurupadukaCom&am=1&cu=INR&tn=Purohitha%20UPI%20Verification%20${name}`)}`}
                   alt="UPI Payment QR Code"
-                  className="w-40 h-40 object-contain mx-auto"
+                  className="w-36 h-36 object-contain mx-auto"
                 />
-                <span className="text-[9px] font-bold font-sans text-maroon block mt-2 tracking-widest uppercase">SCAN TO PAY ₹11.00</span>
+                <span className="text-[9px] font-bold font-sans text-maroon block mt-1.5 tracking-widest uppercase">SCAN TO PAY ₹1.00 (VERIFICATION)</span>
               </div>
 
-              {/* Transaction ID Input */}
-              <div className="space-y-1.5 text-left font-sans">
-                <label className="block text-[10px] font-bold text-gray-650 font-cinzel uppercase tracking-wider">UPI Transaction ID / UTR (Optional)</label>
+              {/* UPI VPA ID Input */}
+              <div className="space-y-1 text-left font-sans">
+                <label className="block text-[10px] font-bold text-[#5C0A20] font-cinzel uppercase tracking-wider">Your Verified Payout UPI VPA ID *</label>
                 <input
                   type="text"
-                  placeholder="Enter 12-digit UTR number (if available)"
+                  placeholder="e.g. acharya.vedanarayana@ybl"
                   value={transactionId}
-                  onChange={(e) => setTransactionId(e.target.value.replace(/\D/g, '').slice(0, 12))}
-                  className="block w-full px-3 py-2 border border-gold/30 rounded-lg text-xs font-mono text-center focus:outline-none focus:ring-1 focus:ring-maroon bg-white text-gray-800"
-                  maxLength={12}
+                  onChange={(e) => setTransactionId(e.target.value)}
+                  className="block w-full px-3 py-2 border border-gold/30 rounded-lg text-xs font-mono focus:outline-none focus:ring-1 focus:ring-maroon bg-white text-gray-800"
                 />
-                <span className="text-[9px] text-gray-400 block leading-tight font-sans">You can optionally enter the reference number from your payment confirmation screen for faster verification.</span>
+                <span className="text-[9px] text-gray-500 block leading-tight font-sans">Your UPI ID is registered in gurupaduka.com audit log to trace and prevent dispute issues.</span>
               </div>
 
-              <div className="bg-maroon/5 border border-gold/20 p-3.5 rounded-xl text-left space-y-1.5 font-sans">
-                <span className="text-[9px] font-cinzel font-bold text-maroon tracking-wider uppercase block">Registration Details</span>
-                <div className="flex justify-between text-[11px] font-sans text-gray-700">
-                  <span>Candidate Name:</span>
-                  <span className="font-bold">{name}</span>
-                </div>
-                <div className="flex justify-between text-[11px] font-sans text-gray-700">
-                  <span>Payable Dakshina:</span>
-                  <span className="text-maroon font-bold">₹11.00</span>
-                </div>
+              <div className="bg-amber-50 border border-amber-300 p-3 rounded-xl text-left space-y-1 font-sans text-[11px] text-amber-900">
+                <span className="font-cinzel font-bold block uppercase text-[10px]">🔒 KYC Verification Workflow:</span>
+                <p>1. Aadhaar ID scan & Live Photo submitted.</p>
+                <p>2. Token ₹1 payment verifies bank account.</p>
+                <p>3. Profile goes live on <strong>gurupaduka.com</strong> upon Location Admin approval.</p>
               </div>
-
-              <div className="space-y-2">
+              <div className="space-y-2 pt-2">
                 <button
                   onClick={handleCompletePayment}
-                  className="w-full bg-maroon hover:bg-maroon-md text-gold-pale font-cinzel font-bold text-xs uppercase tracking-widest py-3 rounded-lg shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2"
+                  className="w-full bg-[#5C0A20] hover:bg-[#7A1228] text-[#E8C27A] font-cinzel font-bold text-xs uppercase tracking-widest py-3.5 rounded-xl shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
                 >
-                  🔒 I Have Paid ₹11 - Finalize
+                  🔒 Verify ₹1 UPI ID & Submit for Admin Audit
                 </button>
                 <button
                   onClick={() => setShowPaymentModal(false)}
-                  className="w-full bg-gray-50 hover:bg-gray-100 text-gray-500 font-cinzel font-bold text-xs uppercase tracking-widest py-2.5 rounded-lg transition-all"
+                  className="w-full bg-gray-100 hover:bg-gray-200 text-gray-700 font-cinzel font-bold text-xs uppercase tracking-widest py-2.5 rounded-xl transition-all"
                 >
                   Cancel
                 </button>

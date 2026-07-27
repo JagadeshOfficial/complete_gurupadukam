@@ -33,6 +33,7 @@ interface MatrimonyProfile {
   matchPercentage?: number;
   compatibilityLevel?: string;
   compatibilityNotes?: string[];
+  is_closed?: boolean;
 }
 
 export const Parinayam: React.FC = () => {

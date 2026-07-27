@@ -4,14 +4,19 @@ import { useAppContext } from '../context/AppContext';
 import { ShieldCheck, Calendar, Clock, DollarSign, Award, MapPin, Compass, Briefcase, FileText, Send, User, Phone, Mail, Share2, GraduationCap, BookOpen, ListPlus, Users, CheckCircle } from 'lucide-react';
 
 export const PurohitDashboard: React.FC = () => {
-  const { token, user, isLoading } = useAppContext();
-  const [activeTab, setActiveTab] = useState<'calendar' | 'quotes' | 'gurukulam'>('calendar');
+  const { token, user, isLoading, language } = useAppContext();
+  const [activeTab, setActiveTab] = useState<'calendar' | 'quotes' | 'gurukulam' | 'alerts' | 'handover'>('calendar');
   const [workspaceMode, setWorkspaceMode] = useState<'purohit' | 'acharya'>('purohit');
   const [profile, setProfile] = useState<any>(null);
   const [bookings, setBookings] = useState<any[]>([]);
   const [quotes, setQuotes] = useState<any[]>([]);
+  const [notifications, setNotifications] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [bidAmount, setBidAmount] = useState<Record<string, string>>({});
+
+  // Handover state variables
+  const [handoverBookings, setHandoverBookings] = useState<any[]>([]);
+  const [handoverMsg, setHandoverMsg] = useState<{ type: 'success' | 'error', text: string } | null>(null);
 
   // Checklist editing states
   const [editingBookingId, setEditingBookingId] = useState<string | null>(null);
@@ -20,6 +25,13 @@ export const PurohitDashboard: React.FC = () => {
   const [newItemQty, setNewItemQty] = useState(1);
   const [newItemSourced, setNewItemSourced] = useState(true);
   const [isSavingChecklist, setIsSavingChecklist] = useState(false);
+  const [proposingBookingId, setProposingBookingId] = useState<string | null>(null);
+  const [proposeForm, setProposeForm] = useState({
+    fixedPrice: '',
+    muhurtham: '',
+    samagriList: 'Pure Kumkum, Pure Pasupu, Sacred Vibhuti, Sandalwood Gandham, Handspun Janeu, Coconut & Fruits, Fresh Flowers',
+    venue: ''
+  });
 
   // Virtual Room State & Web Audio Synthesizer
   const [activeVirtualRoom, setActiveVirtualRoom] = useState<any>(null);
@@ -113,6 +125,73 @@ export const PurohitDashboard: React.FC = () => {
     }
   };
 
+  // Helper to check 10 hours restriction on booking handover requests
+  const canRequestHandover = (bookingDateStr: string, timeSlotStr: string): boolean => {
+    let actualDateStr = bookingDateStr;
+    if (bookingDateStr.startsWith('Start:')) {
+      const parts = bookingDateStr.split('-');
+      actualDateStr = parts[0].replace('Start:', '').trim();
+    }
+
+    let startHour = 9;
+    let startMin = 0;
+    try {
+      const times = timeSlotStr.split('-');
+      const startTimeStr = times[0].trim();
+      const isPM = startTimeStr.toUpperCase().includes('PM');
+      const parts = startTimeStr.replace(/(AM|PM)/i, '').trim().split(':');
+      let hour = parseInt(parts[0]);
+      let min = parseInt(parts[1] || '0');
+      if (isPM && hour < 12) hour += 12;
+      if (!isPM && hour === 12) hour = 0;
+      startHour = hour;
+      startMin = min;
+    } catch (e) {}
+
+    const dt = new Date(actualDateStr);
+    dt.setHours(startHour, startMin, 0, 0);
+    const diffHours = (dt.getTime() - Date.now()) / (1000 * 60 * 60);
+    return diffHours >= 10;
+  };
+
+  const handleRequestHandover = async (bookingId: string) => {
+    if (!token) return;
+    try {
+      const res = await fetch(`/api/purohits/bookings/${bookingId}/request-handover`, {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setHandoverMsg({ type: 'success', text: data.message });
+        loadPriestData();
+      } else {
+        setHandoverMsg({ type: 'error', text: data.message || 'Failed to request handover.' });
+      }
+    } catch (e) {
+      setHandoverMsg({ type: 'error', text: 'Network connection failed.' });
+    }
+  };
+
+  const handleClaimHandover = async (bookingId: string) => {
+    if (!token) return;
+    try {
+      const res = await fetch(`/api/purohits/bookings/${bookingId}/claim-handover`, {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setHandoverMsg({ type: 'success', text: data.message });
+        loadPriestData();
+      } else {
+        setHandoverMsg({ type: 'error', text: data.message || 'Failed to claim handover.' });
+      }
+    } catch (e) {
+      setHandoverMsg({ type: 'error', text: 'Network connection failed.' });
+    }
+  };
+
   const handleFreqChange = (freq: number) => {
     setCosmicFreq(freq);
     if (audioNodes && audioNodes.oscs) {
@@ -177,6 +256,15 @@ export const PurohitDashboard: React.FC = () => {
         setBookings(bkData);
       }
 
+      // 6. Load Handover Pool
+      const hoRes = await fetch('/api/purohits/handover-pool', {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      if (hoRes.ok) {
+        const hoData = await hoRes.json();
+        setHandoverBookings(hoData);
+      }
+
       // 3. Load Quotes
       const qtRes = await fetch('/api/purohit/quotes', {
         headers: { 'Authorization': `Bearer ${token}` }
@@ -186,7 +274,16 @@ export const PurohitDashboard: React.FC = () => {
         setQuotes(qtData);
       }
 
-      // 4. Load Classes (to verify eligibility for Acharya Desk)
+      // 4. Load Notifications
+      const notifRes = await fetch('/api/notifications', {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      if (notifRes.ok) {
+        const notifData = await notifRes.json();
+        setNotifications(notifData);
+      }
+
+      // 5. Load Classes (to verify eligibility for Acharya Desk)
       await fetchProposedClasses();
     } catch (e) {
       console.error("Error loading priest data", e);
@@ -402,7 +499,7 @@ export const PurohitDashboard: React.FC = () => {
     text += `*Sourced Puja Checklist Required:*\n`;
 
     itemsList.forEach((item: any, index: number) => {
-      text += `${index + 1}. ${item.name} x ${item.quantity}\n`;
+      text += `${index + 1}. ${(language !== 'en' && item.nameTe) ? item.nameTe : item.name} x ${item.quantity}\n`;
     });
 
     text += `\n--------------------------------------\n`;
@@ -415,15 +512,25 @@ export const PurohitDashboard: React.FC = () => {
   };
 
   const handleConfirmBooking = async (bookingId: string) => {
+    const fixedPriceInput = window.prompt("Enter fixed price / Dakshina amount for this ritual (in ₹):");
+    if (fixedPriceInput === null) return; // User cancelled
+    const price = Number(fixedPriceInput);
+    if (isNaN(price) || price <= 0) {
+      alert("Please enter a valid price amount greater than 0.");
+      return;
+    }
+
     try {
       const res = await fetch(`/api/purohits/bookings/${bookingId}/confirm`, {
         method: 'POST',
         headers: {
+          'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}`
-        }
+        },
+        body: JSON.stringify({ fixedPrice: price })
       });
       if (res.ok) {
-        alert("Booking confirmed successfully! Devotee has been notified.");
+        alert("Booking accepted! Price fixed to ₹" + price + ". Awaiting devotee advance payment to finalize confirmation.");
         loadPriestData();
       } else {
         const data = await res.json();
@@ -431,6 +538,57 @@ export const PurohitDashboard: React.FC = () => {
       }
     } catch (e) {
       alert("Network connection error.");
+    }
+  };
+
+  const handleSubmitProposeDetails = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!proposingBookingId) return;
+    const { fixedPrice, muhurtham, samagriList, venue } = proposeForm;
+    if (!fixedPrice || !muhurtham || !samagriList || !venue) {
+      alert("All fields are mandatory to propose ritual details.");
+      return;
+    }
+
+    try {
+      const res = await fetch(`/api/bookings/${proposingBookingId}/propose-details`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          fixedPrice: Number(fixedPrice),
+          muhurtham,
+          samagriList,
+          venue
+        })
+      });
+      if (res.ok) {
+        alert("Details proposed! Devotee has been requested to approve and pay the convenience fee.");
+        setProposingBookingId(null);
+        // Reload bookings
+        loadPriestData();
+      } else {
+        const data = await res.json();
+        alert(`Error: ${data.message || 'Failed to submit proposal.'}`);
+      }
+    } catch (e) {
+      alert("Network error.");
+    }
+  };
+
+  const handleMarkAsRead = async (id: string) => {
+    try {
+      const res = await fetch(`/api/notifications/${id}/read`, {
+        method: 'PUT',
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      if (res.ok) {
+        setNotifications(prev => prev.map(n => n.id === id ? { ...n, read: 1 } : n));
+      }
+    } catch (e) {
+      console.error('Error marking as read', e);
     }
   };
 
@@ -481,6 +639,79 @@ export const PurohitDashboard: React.FC = () => {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 animate-fade-in bg-[#FCFBF8] font-sans text-left">
+      {/* Proposal Details Modal */}
+      {proposingBookingId && (
+        <div className="fixed inset-0 z-[250] bg-black/70 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl border-2 border-gold/30 shadow-2xl p-6 md:p-8 max-w-lg w-full space-y-4">
+            <h3 className="font-cinzel text-lg font-black text-maroon-dk uppercase">Propose Ritual Coordinates</h3>
+            <p className="text-xs text-gray-500 font-sans">Submit the mandatory ritual parameters. The devotee will pay the convenience fee based on these details to finalize booking confirmation.</p>
+            
+            <form onSubmit={handleSubmitProposeDetails} className="space-y-4 text-xs font-sans text-left">
+              <div>
+                <label className="block text-[10px] uppercase font-bold text-gray-600 mb-1">Fixed Dakshina Fee (₹):</label>
+                <input 
+                  type="number" 
+                  value={proposeForm.fixedPrice}
+                  onChange={(e) => setProposeForm(prev => ({ ...prev, fixedPrice: e.target.value }))}
+                  placeholder="e.g. 5000" 
+                  className="w-full bg-cream border border-gold/30 rounded-lg p-2.5 outline-none font-bold text-gray-900"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-[10px] uppercase font-bold text-gray-600 mb-1">Fixed Muhurtham Slot:</label>
+                <input 
+                  type="text" 
+                  value={proposeForm.muhurtham}
+                  onChange={(e) => setProposeForm(prev => ({ ...prev, muhurtham: e.target.value }))}
+                  placeholder="e.g. 2026-07-25 09:30 AM" 
+                  className="w-full bg-cream border border-gold/30 rounded-lg p-2.5 outline-none text-gray-900 font-bold"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-[10px] uppercase font-bold text-gray-600 mb-1">Venue Address:</label>
+                <textarea 
+                  value={proposeForm.venue}
+                  onChange={(e) => setProposeForm(prev => ({ ...prev, venue: e.target.value }))}
+                  placeholder="Ceremony venue location address" 
+                  className="w-full bg-cream border border-gold/30 rounded-lg p-2.5 outline-none text-gray-900 h-20"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-[10px] uppercase font-bold text-gray-600 mb-1">Samagri Items List (comma‑separated):</label>
+                <textarea 
+                  value={proposeForm.samagriList}
+                  onChange={(e) => setProposeForm(prev => ({ ...prev, samagriList: e.target.value }))}
+                  placeholder="Pure Kumkum, Pasupu, Vibhuti..." 
+                  className="w-full bg-cream border border-gold/30 rounded-lg p-2.5 outline-none text-gray-900 h-20"
+                  required
+                />
+              </div>
+
+              <div className="flex gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setProposingBookingId(null)}
+                  className="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 font-cinzel text-[10px] font-black uppercase py-3 rounded-lg transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="flex-1 bg-maroon hover:bg-maroon-md text-gold font-cinzel text-[10px] font-black uppercase py-3 rounded-lg transition-colors"
+                >
+                  Submit Proposal
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
       
       {/* Profile Header Card */}
       <div 
@@ -604,7 +835,24 @@ export const PurohitDashboard: React.FC = () => {
             onClick={() => setActiveTab('quotes')}
             className={`flex-1 py-3 text-center transition-all ${activeTab === 'quotes' ? 'text-maroon border-b-2 border-maroon' : 'text-gray-400 hover:text-maroon'}`}
           >
-            ✦ Quote requests ({quotes.length})
+            ✧ Quote requests ({quotes.length})
+          </button>
+          <button
+            onClick={() => setActiveTab('alerts')}
+            className={`flex-1 py-3 text-center transition-all flex items-center justify-center gap-2 ${activeTab === 'alerts' ? 'text-maroon border-b-2 border-maroon' : 'text-gray-400 hover:text-maroon'}`}
+          >
+            Alerts 
+            {notifications.filter(n => n.read === 0).length > 0 && (
+              <span className="bg-red-500 text-white rounded-full w-5 h-5 flex items-center justify-center text-[10px]">
+                {notifications.filter(n => n.read === 0).length}
+              </span>
+            )}
+          </button>
+          <button
+            onClick={() => setActiveTab('handover')}
+            className={`flex-1 py-3 text-center transition-all ${activeTab === 'handover' ? 'text-maroon border-b-2 border-maroon' : 'text-gray-400 hover:text-maroon'}`}
+          >
+            Delegations Pool (${handoverBookings.length})
           </button>
         </div>
       )}
@@ -715,7 +963,7 @@ export const PurohitDashboard: React.FC = () => {
                             <ul className="space-y-2 max-h-40 overflow-y-auto pr-1">
                               {editingItems.map((item) => (
                                 <li key={item.id} className="flex justify-between items-center text-[10px] gap-2 border-b border-gray-100 pb-1">
-                                  <span className="text-gray-700 font-semibold flex-1">{item.name}</span>
+                                  <span className="text-gray-700 font-semibold flex-1">{(language !== 'en' && item.nameTe) ? item.nameTe : item.name}</span>
                                   <div className="flex items-center gap-1.5 shrink-0">
                                     <button
                                       type="button"
@@ -840,14 +1088,42 @@ export const PurohitDashboard: React.FC = () => {
                         )}
                       </div>
                     )}
-                    {b.status === 'Pending_Acharya_Confirmation' && (
+                    {['Pending_Acharya_Confirmation', 'Pending_with_Purohit'].includes(b.status) && (
                       <div className="pt-3 border-t border-gray-100 mt-2">
                         <button
-                          onClick={() => handleConfirmBooking(b.id)}
+                          onClick={() => {
+                            setProposingBookingId(b.id);
+                            setProposeForm({
+                              fixedPrice: '',
+                              muhurtham: b.booking_date + ' ' + b.time_slot,
+                              samagriList: 'Pure Kumkum, Pure Pasupu, Sacred Vibhuti, Sandalwood Gandham, Handspun Janeu, Coconut & Fruits, Fresh Flowers',
+                              venue: b.address || ''
+                            });
+                          }}
                           className="w-full bg-gradient-to-r from-emerald-500 to-emerald-600 text-white hover:shadow-[0_0_15px_rgba(16,185,129,0.5)] py-2.5 rounded-lg text-[10px] font-cinzel font-bold uppercase tracking-wider transition-all duration-300 flex items-center justify-center gap-1.5"
                         >
-                          ✓ Confirm Booking & Notify Devotee
+                          ✓ Propose Ritual Details & Muhurtham
                         </button>
+                      </div>
+                    )}
+                    {['Confirmed', 'Pending_Acharya_Confirmation', 'Pending_with_Purohit'].includes(b.status) && (
+                      <div className="pt-2 border-t border-gray-100 mt-2">
+                        {canRequestHandover(b.booking_date, b.time_slot) ? (
+                          <button
+                            onClick={() => handleRequestHandover(b.id)}
+                            className="w-full bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 py-2 rounded-lg text-[9px] font-cinzel font-bold uppercase tracking-wider transition-all duration-300 flex items-center justify-center gap-1.5 cursor-pointer"
+                          >
+                            🚨 Delegate / Request Handover
+                          </button>
+                        ) : (
+                          <button
+                            disabled
+                            className="w-full bg-gray-50 text-gray-400 border border-gray-150 py-2 rounded-lg text-[9px] font-cinzel font-bold uppercase tracking-wider cursor-not-allowed flex items-center justify-center gap-1.5"
+                            title="Handover can only be requested at least 10 hours prior to the ritual start time."
+                          >
+                            🔒 Handover Locked (Starts in &lt; 10h)
+                          </button>
+                        )}
                       </div>
                     )}
                     {b.status === 'Confirmed' && b.ritual_mode === 'Online' && (
@@ -860,6 +1136,70 @@ export const PurohitDashboard: React.FC = () => {
                         </button>
                       </div>
                     )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Tab: Handover Pool */}
+      {workspaceMode === 'purohit' && activeTab === 'handover' && (
+        <div className="space-y-6 animate-fade-in text-left">
+          <div className="bg-maroon/5 p-4 rounded-xl border border-gold/20 flex justify-between items-center">
+            <h3 className="font-cinzel text-xs text-maroon font-bold tracking-widest uppercase">
+              Rituals Handover & Delegation Pool 🪔
+            </h3>
+            <span className="bg-gold text-maroon font-cinzel font-bold px-2 py-0.5 rounded text-[8px] uppercase tracking-wider">
+              Swap Desk
+            </span>
+          </div>
+
+          {handoverMsg && (
+            <div className={`p-4 rounded-lg text-xs font-semibold ${
+              handoverMsg.type === 'success' ? 'bg-green-50 text-green-800 border border-green-200' : 'bg-red-50 text-red-800 border border-red-200'
+            }`}>
+              {handoverMsg.text}
+            </div>
+          )}
+
+          {handoverBookings.length === 0 ? (
+            <div className="text-center py-16 bg-white border border-gold/15 rounded-3xl italic text-gray-400 font-garamond">
+              No pending handover requests from other Acharyas in the hub.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {handoverBookings.map((b) => (
+                <div key={b.id} className="bg-[#FCFBF8] border-2 border-gold/30 rounded-3xl p-6 shadow-md hover:shadow-lg transition-all flex flex-col justify-between gap-4">
+                  <div className="space-y-3">
+                    <div className="flex justify-between items-start flex-wrap gap-2">
+                      <span className="bg-gold/10 text-gold-pale border border-gold/20 px-2.5 py-0.5 rounded text-[9px] uppercase tracking-wider font-bold inline-block font-cinzel">
+                        {b.pooja_type}
+                      </span>
+                      <span className="bg-red-50 text-red-700 border border-red-200 text-[8px] font-bold uppercase px-2 py-0.5 rounded animate-pulse">
+                        HANDOVER REQUESTED
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-500 font-cinzel">
+                      <span className="flex items-center gap-1"><Calendar size={13} className="text-gold" /> {b.booking_date}</span>
+                      <span className="flex items-center gap-1"><Clock size={13} className="text-gold" /> {b.time_slot}</span>
+                    </div>
+
+                    <div className="bg-white border border-gold/10 p-3 rounded-xl space-y-1.5 text-xs text-gray-700 font-sans">
+                      <div><strong>Devotee:</strong> {b.devotee_name}</div>
+                      <div><strong>Location:</strong> {b.address}</div>
+                    </div>
+
+                    <div className="pt-3 border-t border-gold/25 mt-2">
+                      <button
+                        onClick={() => handleClaimHandover(b.id)}
+                        className="w-full bg-gradient-to-r from-gold to-gold-lt hover:shadow-[0_0_15px_rgba(201,148,58,0.4)] text-maroon-dk py-2.5 rounded-lg text-[10px] font-cinzel font-bold uppercase tracking-wider transition-all duration-300 flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        🪔 Accept Handover & Claim Ritual
+                      </button>
+                    </div>
                   </div>
                 </div>
               ))}
@@ -966,6 +1306,49 @@ export const PurohitDashboard: React.FC = () => {
                       </div>
                     )}
                   </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Alerts & Missed Schedules Tab */}
+      {workspaceMode === 'purohit' && activeTab === 'alerts' && (
+        <div className="max-w-4xl mx-auto space-y-6 animate-fade-in">
+          <div className="flex items-center justify-between mb-4 border-b border-gold/15 pb-2">
+            <h3 className="font-cinzel text-lg font-bold text-maroon uppercase tracking-widest flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse"></span>
+              Missed Schedules & Alerts
+            </h3>
+            <span className="text-xs text-gray-500 font-cinzel font-bold">{notifications.filter(n => n.read === 0).length} Unread</span>
+          </div>
+
+          {notifications.length === 0 ? (
+            <div className="text-center py-16 bg-white/50 backdrop-blur-sm border border-gold/20 rounded-3xl">
+              <CheckCircle className="w-16 h-16 text-gold/30 mx-auto mb-4" />
+              <p className="text-gray-500 font-cinzel text-lg">You have no missed schedules or alerts. Har Har Mahadev.</p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {notifications.map((notif: any) => (
+                <div key={notif.id} className={`flex flex-col sm:flex-row items-start justify-between p-5 border rounded-2xl transition-all duration-300 ${notif.read === 1 ? 'bg-white border-gold/10' : 'bg-red-50/50 border-red-200/50 shadow-sm'}`}>
+                  <div className="flex-1 pr-4">
+                    <div className="flex items-center gap-3 mb-2">
+                      {notif.read === 0 && <span className="w-2 h-2 rounded-full bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.6)]"></span>}
+                      <h4 className={`font-bold ${notif.read === 1 ? 'text-gray-700' : 'text-red-900'} font-cinzel text-md`}>{notif.title}</h4>
+                    </div>
+                    <p className={`text-sm ${notif.read === 1 ? 'text-gray-500' : 'text-red-800/80'} mb-3`}>{notif.desc}</p>
+                    <span className="text-xs text-gray-400 font-medium">{new Date(notif.created_at).toLocaleString()}</span>
+                  </div>
+                  {notif.read === 0 && (
+                    <button 
+                      onClick={() => handleMarkAsRead(notif.id)}
+                      className="mt-4 sm:mt-0 whitespace-nowrap bg-white text-gray-700 border border-gray-200 hover:border-gold hover:text-maroon px-4 py-2 rounded-full text-xs font-bold transition-all shadow-sm"
+                    >
+                      Mark as Resolved
+                    </button>
+                  )}
                 </div>
               ))}
             </div>

@@ -113,7 +113,7 @@
           headers: {
             'Content-Type': 'application/json',
             // Add a random header to identify these proxied requests on the Node.js backend.
-            'X-App-Proxy': 'EPNwICjxdCRxm9E3KepJfD17JBHYYIwn',
+            'X-App-Proxy': 'EPNwICjxdCRxm9E3KepJfD17JBHYY001fg',
           },
           body: JSON.stringify(requestDetails),
         };
@@ -147,27 +147,27 @@
           }
         );
       }
-      // If the URL doesn't match the Vertex API regex, check if it's a relative API request in production
-      let requestUrl = '';
+    }
+    // If the URL doesn't match the Vertex API regex, check if it's a relative API request in production
+    let requestUrl = '';
+    if (typeof url === 'string') {
+      requestUrl = url;
+    } else if (url && typeof url === 'object' && 'url' in url) {
+      requestUrl = url.url;
+    }
+
+    if (requestUrl.startsWith('/api') && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
+      // When on production domain, a relative /api request can be sent directly.
       if (typeof url === 'string') {
-        requestUrl = url;
-      } else if (url && typeof url === 'object' && 'url' in url) {
-        requestUrl = url.url;
+        return originalFetch(requestUrl, options);
+      } else {
+        const newRequest = new Request(requestUrl, options || url);
+        return originalFetch(newRequest);
       }
+    }
 
-      if (requestUrl.startsWith('/api') && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
-        const remoteBackendUrl = 'https://gurupadukam-com-backend.onrender.com'; // Active Render production backend
-        const targetUrl = remoteBackendUrl + requestUrl;
-        if (typeof url === 'string') {
-          return originalFetch(targetUrl, options);
-        } else {
-          const newRequest = new Request(targetUrl, options || url);
-          return originalFetch(newRequest);
-        }
-      }
-
-      // If the URL doesn't match the Vertex API regex, use the original window.fetch.
-      return originalFetch.apply(this, arguments);
-    };
-  }
+    // If the URL doesn't match the Vertex API regex, use the original window.fetch.
+    return originalFetch.apply(this, arguments);
+  };
+}
 })()

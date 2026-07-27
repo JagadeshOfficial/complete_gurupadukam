@@ -2,7 +2,7 @@ import React, { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { LOGO_URL } from '../constants';
 import { motion } from 'framer-motion';
-import { Flame, Sparkles, Sun, HeartHandshake, Users, Heart, ArrowRight, BookOpen, Compass, Award } from 'lucide-react';
+import { Sparkles, Users, Heart, ArrowRight, BookOpen, Compass, ShieldCheck, ShoppingBag, Clock } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
 
 export const About: React.FC = () => {
@@ -19,91 +19,91 @@ export const About: React.FC = () => {
       metaDesc.setAttribute('name', 'description');
       document.head.appendChild(metaDesc);
     }
-    metaDesc.setAttribute('content', language === 'te'
-      ? "గురుపాదుకం గురించి తెలుసుకోండి - ఆధ్యాత్మిక స్పష్టత (సత్సంగం), సంపూర్ణ స్వచ్ఛత గల పూజా ద్రవ్యాలు, వైదిక ఆచార్య పీఠం, సురక్షితమైన పరిణయం వివాహ వేదిక, మరియు సాంప్రదాయ కళాకారుల సాధికారతకు అంకితమైన వేదిక."
-      : "Learn about Gurupadukam, a sacred portal dedicated to absolute ritual purity, Vedic learning (Gurukulam), vetted Acharya services, secure Parinayam matrimony, and traditional artisan empowerment."
-    );
+    metaDesc.setAttribute('content',
+      language === 'te'
+        ? "గురుపాదుకం గురించి తెలుసుకోండి - 30-60 నిమిషాల్లో పురోహిత్, ఈవెంట్ ట్రాకర్, పూజా ద్రవ్యాలు, పరిణయం మరియు పాదుకా AI."
+        : "Learn about Gurupadukam – 30-60 min Express Purohit, Sacred Event Tracker, Multi-Store Samagri, Parinayam Matrimony, and Paduka AI.");
   }, [language]);
 
   const pillars = [
     {
-      id: "satsang",
-      title: "Satsang",
-      titleTe: "సత్సంగం",
-      subtitle: "Spiritual Clarity",
-      subtitleTe: "ఆధ్యాత్మిక స్పష్టత",
-      desc: "Engage in profound spiritual discourses to dispel inner doubts. Connect seamlessly with revered scholars and enlightened guides to illuminate your divine path and attain enduring clarity.",
-      descTe: "మీ సందేహాలన్నింటినీ నివృత్తి చేసుకోవడానికి లోతైన ఆధ్యాత్మిక చర్చలలో పాల్గొనండి. గౌరవనీయులైన పండితులు మరియు ఆధ్యాత్మిక మార్గదర్శకులతో కనెక్ట్ అవ్వండి.",
-      icon: Users,
-      link: "/satsang",
-      btnText: "Explore Satsang ✦",
-      btnTextTe: "సత్సంగం బ్రౌజ్ చేయండి ✦"
+      id: "GPD-express-purohit",
+      title: language === 'te' ? '30‑60 నిమిషాల్లో పురోహిత్' : 'Express Purohit (30‑60 Mins)',
+      titleTe: "30‑60 నిమిషాల్లో పురోహిత్",
+      subtitle: language === 'te' ? 'తక్షణ సేవ' : 'Doorstep Dispatch in 30‑60 mins',
+      subtitleTe: "తక్షణ సేవ",
+      desc: "Book a verified Vedic purohit instantly and have them at your venue within 30‑60 minutes. Ideal for shop pooja, office openings, or urgent ceremonies.",
+      descTe: "తక్షణంగా ధృవీకరించిన వైదిక పురోహిత్‌ను 30‑60 నిమిషాల్లో మీ నివాసం లేదా షాప్ పూజకు బుక్ చేయండి.",
+      icon: Clock,
+      link: "/vaidika-purohita-peetham",
+      btnText: "Book in Minutes ✦",
+      btnTextTe: "తక్షణ బుకింగ్ ✦",
     },
     {
-      id: "purity",
-      title: "Purest of the Pure",
-      titleTe: "సంపూర్ణ స్వచ్ఛత",
-      subtitle: "Absolute Purity",
-      subtitleTe: "స్వచ్ఛమైన సమర్పణ",
-      desc: "We journey to the very roots of nature, collaborating directly with traditional farmers to handpick and rigorously grade our offerings. Experience the uncompromised, sacred purity delivered directly to your sanctum.",
-      descTe: "ప్రకృతి మూలాల నుండి సేకరించబడిన అత్యంత స్వచ్ఛమైన మరియు పవిత్రమైన ఉత్పత్తులను మీ పూజా మందిరానికి నేరుగా అందించడమే మా లక్ష్యం.",
-      icon: Sparkles,
-      link: "/products",
-      btnText: "Shop Pure Offerings ✦",
-      btnTextTe: "పూజా ద్రవ్యాల కొనుగోలు ✦"
+      id: "GPD-event-tracker",
+      title: language === 'te' ? 'సాక్రెడ్ ఈవెంట్ & మ్యారేజ్ ట్రాకర్' : 'Sacred Event & Marriage Tracker',
+      titleTe: "సాక్రెడ్ ఈవెంట్ & మ్యారేజ్ ట్రాకర్",
+      subtitle: language === 'te' ? '₹149 లో పూర్తి పారదర్శకత' : 'Full Transparency for ₹149',
+      subtitleTe: "₹149 లో పూర్తి పారదర్శకత",
+      desc: "Manage big events stress-free with GPD-IDs for all sub-tasks. Unlock transparent vendor contact details with a one-time ₹149 token fee, complete with OTP verification & ratings.",
+      descTe: "GPD-IDs తో ప్రతి పూజా దశ, లాజిస్టిక్స్, విక్రేత సేవలను ట్రాక్ చేయండి. ₹149 టోకెన్‌తో విక్రేత సంప్రదింపులను అన్లాక్ చేయండి, OTP-వెరిఫైడ్ పూర్తి పొందుతారు.",
+      icon: Compass,
+      link: "/track-order",
+      btnText: "Launch Tracker ➔",
+      btnTextTe: "ట్రాకర్ ప్రారంభించండి ➔",
     },
     {
-      id: "shine",
-      title: "Shine",
-      titleTe: "జ్ఞాన ప్రకాశం",
-      subtitle: "Learnings & Wisdom",
-      subtitleTe: "నేర్చుకోవడం & జ్ఞానం",
-      desc: "Awaken your consciousness through the timeless wisdom of the Vedas, Ramayana, and Bhagavatham. Immerse yourself in ethical teachings that elevate the soul and illuminate the mind.",
-      descTe: "వేదాలు, రామాయణం మరియు భాగవతం యొక్క కాలాతీత జ్ఞానం ద్వారా మీ స్పృహను మేల్కొల్పండి. ఆత్మను ఉద్ధరించే నైతిక బోధనలలో మునిగిపోండి.",
-      icon: Sun,
-      link: "/gurukulam",
-      btnText: "Learn in Gurukulam ✦",
-      btnTextTe: "గురుకులం తరగతులు ✦"
+      id: "GPD-purity",
+      title: language === 'te' ? "బహుళ స్టోర్ల పూజా సామాగ్రి" : "Multi-Store Samagri",
+      titleTe: "బహుళ స్టోర్ల పూజా సామాగ్రి",
+      subtitle: language === 'te' ? "మల్టీ-వెండర్ స్టోర్" : "Multi-Vendor Store",
+      subtitleTe: "మల్టీ-వెండర్ స్టోర్",
+      desc: "Order 100% pure samagri, fresh garlands, and traditional Nadaswaram directly from verified local stores with transparent 5% platform fee and doorstep delivery.",
+      descTe: "ధృవీకరించిన స్థానిక స్టోర్ల నుండి పూజా సామాగ్రి, పూల మాలలు, నాదస్వరంలను ఆర్డర్ చేయండి. 5% ప్లాట్‌ఫారమ్ రుసుముతో doorstep డెలివరీ.",
+      icon: ShoppingBag,
+      link: "/marketplace",
+      btnText: "Explore Samagri ✦",
+      btnTextTe: "సామాగ్రి చూడండి ✦",
     },
     {
-      id: "booking",
-      title: "Vaidika Purohitha Peetham",
-      titleTe: "వైదిక పురోహిత పీఠం",
-      subtitle: "Sacred Spiritual Services",
-      subtitleTe: "పవిత్ర ఆధ్యాత్మిక సేవలు",
-      desc: "Our Vaidika Purohitha Peetham serves as a dedicated professional hub for esteemed Purohits. Devotees can browse professional pages showcasing Veda credentials, Government ID verified for absolute safety.",
-      descTe: "పండితుల కోసం అంకితమైన ప్రొఫెషనల్ హబ్. ధ్రువీకరించబడిన వేద విద్యార్హతలు మరియు ప్రభుత్వ ఐడి ధృవీకరణలను ప్రదర్శించే ప్రొఫెషనల్ పేజీలను బ్రౌజ్ చేయండి.",
-      icon: Flame,
-      link: "/book-priest",
-      btnText: "Book Vetted Priest ✦",
-      btnTextTe: "పండితులను బుక్ చేయండి ✦"
-    },
-    {
-      id: "parinayam",
-      title: "Parinayam Vedic Matrimony",
+      id: "GPD-parinayam",
+      title: language === 'te' ? "పరిణయం వైదిక వివాహ వేదిక" : "Parinayam Vedic Matrimony",
       titleTe: "పరిణయం వైదిక వివాహ వేదిక",
-      subtitle: "Sacred Alignment of Souls",
-      subtitleTe: "ఆధ్యాత్మిక వివాహ బంధం",
-      desc: "Our Parinayam matrimonial hub serves as a sacred pillar for finding life partners aligned with Vedic dharma. Register detailed profiles and calculate Guna compatibility scores, with secure, request-approved masking.",
-      descTe: "గోత్రం, నక్షత్రం, రాశి ఆధారంగా మీ జీవిత భాగస్వామిని ఎంచుకోవడానికి అంకితమైన పవిత్ర వివాహ వేదిక. గుప్తంగా ఉంచబడిన ఫోటోలు మరియు పూర్తి సమాచారంతో గరిష్ట భద్రత.",
+      subtitle: language === 'te' ? "ఆత్మల పరిపూర్ణ సమన్వయం" : "Soul Alignment",
+      subtitleTe: "ఆత్మల పరిపూర్ణ సమన్వయం",
+      desc: "Find life partners aligned with Vedic dharma. Verified profiles with Guna compatibility scores and request-approved privacy masking.",
+      descTe: "వేద ధర్మంతో అనుసంధానమైన జీవన భాగస్వాములను కనుగొనండి. సురక్షిత ప్రొఫైళ్లు, గుణా స్కోరు, గోప్యతా మాస్కింగ్.",
       icon: Heart,
       link: "/parinayam",
       btnText: "Search Matrimonials ✦",
-      btnTextTe: "సంబంధాలు వెతకండి ✦"
+      btnTextTe: "సంబంధాలు వెతకండి ✦",
     },
     {
-      id: "empowerment",
-      title: "Artisan Empowerment",
-      titleTe: "కళాకారుల సాధికారత",
-      subtitle: "Showcase Your Craft",
-      subtitleTe: "మీ ప్రతిభను ప్రదర్శించండి",
-      desc: "A thriving ecosystem dedicated to uplifting traditional artisans, weavers, and local creators. We empower you to showcase your ancestral crafts to the world, fostering direct distribution and sustainable prosperity.",
-      descTe: "సాంప్రదాయ కళాకారులు, నేత కార్మికులు మరియు స్థానిక సృష్టికర్తలను ప్రోత్సహించడానికి అంకితమైన వేదిక. మీ ఉత్పత్తులను నేరుగా ప్రపంచానికి ప్రదర్శించి లబ్ధి పొందండి.",
-      icon: HeartHandshake,
-      link: "/register",
-      btnText: "Register as Partner ✦",
-      btnTextTe: "భాగస్వామిగా చేరండి ✦"
-    }
+      id: "GPD-paduka-ai",
+      title: language === 'te' ? 'పాదుకా AI స్పిరిచువల్ గైడెన్స్' : 'Paduka AI Spiritual Guidance',
+      titleTe: "పాదుకా AI స్పిరిచువల్ గైడెన్స్",
+      subtitle: language === 'te' ? '24/7 AI + WhatsApp' : '24/7 AI + WhatsApp',
+      subtitleTe: "24/7 AI + WhatsApp",
+      desc: "Chat with Paduka AI for instant Vedic advice, mahurat calculations, or ceremony planning. Seamlessly integrated with WhatsApp.",
+      descTe: "వేద సలహాలు, ముహూర్త సమాచారం, పూజ ప్రశ్నల కోసం Paduka AIని ఉపయోగించండి. WhatsAppతో సజావుగా కనెక్ట్.",
+      icon: Sparkles,
+      link: "/paduka-ai",
+      btnText: "Chat Now ✦",
+      btnTextTe: "ఇప్పుడే చాట్ ✦",
+    },
+    {
+      id: "GPD-satsang",
+      title: language === 'te' ? "సత్సంగం" : "Satsang",
+      titleTe: "సత్సంగం",
+      subtitle: language === 'te' ? "ఆధ్యాత్మిక స్పష్టత" : "Spiritual Clarity",
+      subtitleTe: "ఆధ్యాత్మిక స్పష్టత",
+      desc: "Engage in profound spiritual discourses, connect with authentic Vedic scholars, and illuminate your spiritual journey.",
+      descTe: "గౌరవనీయ పండితులతో లోతైన చర్చలలో పాల్గొని, మీ దివ్య మార్గాన్ని వెలిగించుకోండి.",
+      icon: Users,
+      link: "/satsang",
+      btnText: "Explore Satsang ✦",
+      btnTextTe: "సత్సంగం బ్రౌజ్ చేయండి ✦",
+    },
   ];
 
   return (
@@ -146,8 +146,8 @@ export const About: React.FC = () => {
           
           <p className="text-base sm:text-lg font-garamond text-gray-700 max-w-3xl mx-auto leading-relaxed italic font-semibold">
             {language === 'te'
-              ? "మా పూర్వీకుల జ్ఞానాన్ని, సంస్కృతిని మరియు పవిత్రమైన వైదిక విలువలను కాపాడుతూ, సమాజానికి ఉత్తమ ఆధ్యాత్మిక మరియు హస్తకళల సేవలను అందించడమే మా సంకల్పం."
-              : "A sacred sanctuary dedicated to the propagation of Vedic wisdom, absolute ritual purity, vetted priesthood services, secure matrimony, and ancestral artisan craft empowerment."}
+              ? "మా పూర్వీకుల జ్ఞానాన్ని, పవిత్రమైన వైదిక విలువలను కాపాడుతూ, 30-60 నిమిషాల్లో పురోహిత్ సేవలు, పారదర్శక ఈవెంట్ ట్రాకింగ్ మరియు స్వచ్ఛమైన పూజా సామాగ్రిని భక్తులకు అందించడమే మా సంకల్పం."
+              : "A sacred sanctuary dedicated to the propagation of Vedic wisdom, 30-60 minute priest dispatches, stress-free event tracking, pure samagri sourcing, and verified matrimonial connections."}
           </p>
         </div>
       </div>
@@ -164,57 +164,57 @@ export const About: React.FC = () => {
             </h2>
             <p className="font-garamond text-base text-gray-700 leading-relaxed italic">
               {language === 'te' 
-                ? "గురుపాదుకం కేవలం ఒక వెబ్‌సైట్ కాదు; ఇది వైదిక వారసత్వాన్ని రక్షించడానికి మరియు పెంపొందించడానికి మొదలైన ఒక పవిత్ర ఉద్యమం."
-                : "Gurupadukam is not merely a platform; it is a sacred conduit designed to bridge ancient Vedic scriptures and traditional practices with modern operational efficiency. We ensure absolute purity in pooja rituals, support the livelihoods of weavers and artisans, and bring clarity to spiritual seekers."}
+                ? "గురుపాదుకం కేవలం ఒక వెబ్‌సైట్ కాదు; ఇది వైదిక వారసత్వాన్ని రక్షించడానికి మరియు పెంపొందించడానికి మొదలైన ఒక పవిత్ర వేదిక."
+                : "Gurupadukam is a sacred platform designed to bridge ancient Vedic tradition with modern operational efficiency. We ensure absolute purity in pooja rituals, fast 30-60 min priest dispatch, transparent event tracking, and bring clarity to spiritual seekers."}
             </p>
             <p className="font-sans text-xs sm:text-sm text-gray-600 leading-relaxed">
               {language === 'te'
                 ? "సాంప్రదాయ ఆచారాలలో కల్తీ లేని స్వచ్ఛతను నింపడం, ధృవీకరించబడిన వేద పండితులను భక్తులకు చేర్చడం, మరియు పరిణయం వివాహ వేదిక ద్వారా ధార్మిక కుటుంబాలను కలపడం మా ముఖ్య లక్ష్యాలు."
-                : "By collaborating directly with Vedic scholars, Goshala shelters, organic farmers, and handloom artisans, we eliminate unauthentic middle networks. Every offering is manually sorted, every priest is rigorously credential-vetted, and every matrimonial profile is secured with Request-Approved privacy masking."}
+                : "By collaborating directly with verified Vedic scholars, Goshalas, and trusted local samagri vendors, we eliminate unauthentic middle networks. Every offering is quality-vetted, every priest is credential-verified, and every matrimonial profile is secured with Request-Approved privacy masking."}
             </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
             <div className="bg-white p-6 border-l-4 border-gold border-y border-r border-gold/15 rounded-r-2xl shadow-md space-y-3">
               <div className="w-10 h-10 bg-cream rounded-full flex items-center justify-center text-maroon border border-gold/20 shrink-0">
-                <BookOpen size={18} />
+                <Clock size={18} />
               </div>
-              <h4 className="font-cinzel font-bold text-xs uppercase text-maroon tracking-wider">Vedic Pathasala</h4>
-              <p className="font-garamond text-xs text-gray-500 italic">Preserving oral recitations of Rigveda, Yajurveda, and Samaveda through digital archives and live sessions.</p>
+              <h4 className="font-cinzel font-bold text-xs uppercase text-maroon tracking-wider">30-60 Min Express Priest</h4>
+              <p className="font-garamond text-xs text-gray-500 italic">Instant doorstep dispatch for urgent shop poojas, office ceremonies, or homams.</p>
             </div>
             
             <div className="bg-white p-6 border-l-4 border-maroon border-y border-r border-gold/15 rounded-r-2xl shadow-md space-y-3">
               <div className="w-10 h-10 bg-cream rounded-full flex items-center justify-center text-maroon border border-gold/20 shrink-0">
                 <Compass size={18} />
               </div>
-              <h4 className="font-cinzel font-bold text-xs uppercase text-maroon tracking-wider">Dharmik Guidelines</h4>
-              <p className="font-garamond text-xs text-gray-500 italic">Disseminating clear, verified guidelines on shastras, tithis, and rituals without commercial bias.</p>
+              <h4 className="font-cinzel font-bold text-xs uppercase text-maroon tracking-wider">Sacred Event Tracker</h4>
+              <p className="font-garamond text-xs text-gray-500 italic">Full transparency with GPD-IDs, vendor unlocking for ₹149, and OTP completion.</p>
             </div>
 
             <div className="bg-white p-6 border-l-4 border-maroon border-y border-r border-gold/15 rounded-r-2xl shadow-md space-y-3">
               <div className="w-10 h-10 bg-cream rounded-full flex items-center justify-center text-maroon border border-gold/20 shrink-0">
-                <Award size={18} />
+                <ShieldCheck size={18} />
               </div>
               <h4 className="font-cinzel font-bold text-xs uppercase text-maroon tracking-wider">Credential Verification</h4>
-              <p className="font-garamond text-xs text-gray-500 italic">Ensuring total devotee safety and authenticity through Government ID checks and Vedic educational background audits.</p>
+              <p className="font-garamond text-xs text-gray-500 italic">100% background audits and Vedic educational qualification checks for every priest.</p>
             </div>
 
             <div className="bg-white p-6 border-l-4 border-gold border-y border-r border-gold/15 rounded-r-2xl shadow-md space-y-3">
               <div className="w-10 h-10 bg-cream rounded-full flex items-center justify-center text-maroon border border-gold/20 shrink-0">
                 <Heart size={18} />
               </div>
-              <h4 className="font-cinzel font-bold text-xs uppercase text-maroon tracking-wider">Goshala Support</h4>
-              <p className="font-garamond text-xs text-gray-500 italic">Dedicating a portion of our revenues to local Goshalas and cow-welfare funds for cow urine distillate (Ark) and dung incense.</p>
+              <h4 className="font-cinzel font-bold text-xs uppercase text-maroon tracking-wider">Goshala & Dharma Welfare</h4>
+              <p className="font-garamond text-xs text-gray-500 italic">Dedicating a portion of our revenues to local Goshalas and authentic cow welfare funds.</p>
             </div>
           </div>
         </div>
       </div>
 
-      {/* 6 Pillars Grid Section */}
+      {/* 6 Core Pillars Grid Section */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-24">
         <div className="text-center mb-16">
           <span className="bg-maroon/10 text-maroon text-[10px] px-3.5 py-1.5 rounded border border-maroon/20 font-cinzel uppercase tracking-widest font-black inline-block">
-            {language === 'te' ? "మా ఆరు పునాదులు" : "Our Six Pillars"}
+            {language === 'te' ? "మా ఆరు పునాదులు" : "Our Six Core Pillars"}
           </span>
           <h2 className="font-cinzel text-3xl sm:text-4xl text-maroon font-bold uppercase tracking-widest mt-3">
             {language === 'te' ? "ధర్మ రక్షణ - సమాజ సేవ" : "Dharma Protection & Community Welfare"}
@@ -275,93 +275,7 @@ export const About: React.FC = () => {
         </div>
       </div>
 
-      {/* BRAND PHILOSOPHY & SOURCING HERITAGE */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-24">
-        <section className="py-16 px-8 sm:px-16 rounded-3xl border-2 border-gold/45 shadow-2xl relative overflow-hidden text-left bg-gradient-to-br from-[#210905] via-[#0A0201] to-[#1E0804] text-cream">
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[700px] bg-gold/5 rounded-full pointer-events-none blur-3xl"></div>
-          
-          <div className="max-w-6xl mx-auto relative z-10 space-y-12">
-            <div className="text-center space-y-4">
-              <span className="bg-gold/15 text-gold-pale text-[9px] px-3 py-1.5 rounded border border-gold/30 font-cinzel uppercase tracking-widest font-black inline-block font-sans">
-                ✦ {language === 'te' ? 'మా వైదిక విధానం' : 'Our Sacred Sourcing Mission'} ✦
-              </span>
-              <h2 className="font-cinzel text-2xl sm:text-4xl text-gold font-bold uppercase tracking-widest leading-tight">
-                {t('brandPhilosophyTitle')}
-              </h2>
-              <div className="w-20 h-0.5 bg-gold/50 mx-auto mt-2"></div>
-              <p className="font-garamond text-base sm:text-lg text-cream/80 max-w-3xl mx-auto italic leading-relaxed text-center font-medium">
-                {t('brandPhilosophySubtitle')}
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-              {[
-                {
-                  title: t('philosophyCard1Title'),
-                  desc: t('philosophyCard1Desc'),
-                  icon: "🌿",
-                  color: "border-red-950/20 bg-red-950/10 hover:bg-red-950/20"
-                },
-                {
-                  title: t('philosophyCard2Title'),
-                  desc: t('philosophyCard2Desc'),
-                  icon: "🟡",
-                  color: "border-yellow-950/20 bg-yellow-950/5 hover:bg-yellow-950/10"
-                },
-                {
-                  title: t('philosophyCard3Title'),
-                  desc: t('philosophyCard3Desc'),
-                  icon: "🐄",
-                  color: "border-orange-950/20 bg-orange-950/5 hover:bg-orange-950/10"
-                }
-              ].map((card, i) => (
-                <div key={i} className={`p-8 border border-gold/30 rounded-2xl ${card.color} backdrop-blur-md shadow-lg space-y-5 hover:border-gold transition-all duration-300 transform hover:-translate-y-1`}>
-                  <div className="text-4xl">{card.icon}</div>
-                  <h3 className="font-cinzel text-xs sm:text-sm text-gold font-bold uppercase tracking-widest border-b border-gold/15 pb-2.5">
-                    {card.title}
-                  </h3>
-                  <p className="font-garamond text-xs sm:text-sm text-cream/70 leading-relaxed italic">
-                    {card.desc}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-      </div>
-
-      {/* ACHARYA RECRUITMENT & INVITATION SECTION */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-24">
-        <section className="py-14 px-8 sm:px-14 rounded-3xl border border-gold/30 shadow-xl relative overflow-hidden text-center bg-cream/40 backdrop-blur-sm">
-          <div className="absolute top-0 right-0 w-64 h-64 bg-gold/5 rounded-full pointer-events-none blur-3xl"></div>
-          <div className="max-w-3xl mx-auto space-y-6 relative z-10">
-            <span className="bg-maroon/10 text-maroon text-[9px] px-3 py-1 rounded border border-maroon/20 font-cinzel uppercase tracking-widest font-bold inline-block">
-              ✦ {language === 'te' ? 'ఆచార్య ఆహ్వానము' : 'Academic Call to Scholars'} ✦
-            </span>
-            <h2 className="font-cinzel text-xl sm:text-3xl text-maroon font-bold uppercase tracking-wider leading-tight">
-              {language === 'te' 
-                ? 'ధార్మిక విజ్ఞాన ప్రచారం — ఆచార్యులకు ఆహ్వానం' 
-                : 'Host Traditional & Dharmik Topics in Gurukulam'}
-            </h2>
-            <p className="font-garamond text-sm sm:text-base text-gray-700 leading-relaxed max-w-2xl mx-auto">
-              {language === 'te'
-                ? 'మా సంస్కృతి మరియు సాంప్రదాయ విలువలను తరువాతి తరాలకు అందించడానికి వేదిక. వైదిక పండితులు, ఆచార్యులు, మరియు కళాకారులు తమ జ్ఞానాన్ని పంచుకోవడానికి మరియు ఆన్‌లైన్ బ్యాచ్‌లను నిర్వహించడానికి రిజిస్టర్ చేసుకోండి.'
-                : 'Are you a traditional scholar, Vaidik Purohit, stotra chanting teacher, or traditional arts guru? We invite you to propagate our ancestral wisdom by hosting sessional cohorts. Propose classes on Veda recitations, Bhagavad Gita slokas, Upanishad studies, or traditional crafts.'}
-            </p>
-            <div className="pt-2">
-              <Link 
-                to="/register" 
-                state={{ role: 'purohit' }}
-                id="about-btn-join-class"
-                className="inline-block bg-maroon hover:bg-maroon-md text-gold-pale font-cinzel font-bold text-xs uppercase tracking-widest px-8 py-3.5 rounded-xl shadow-md hover:shadow-lg transition-all transform hover:-translate-y-0.5"
-              >
-                {language === 'te' ? 'ఆచార్యుడిగా నమోదు చేసుకోండి ✦' : 'Register & Host a Class ✦'}
-              </Link>
-            </div>
-          </div>
-        </section>
-      </div>
-
     </div>
   );
 };
+
