@@ -17,8 +17,8 @@ export const Login: React.FC = () => {
   // Selected Role: 'devotee' | 'purohit' | 'admin' | 'artisan'
   const [loginRole, setLoginRole] = useState<'devotee' | 'purohit' | 'admin' | 'artisan'>('devotee');
   
-  // Devotee Login Methods: 'email-otp' | 'phone-otp'
-  const [devoteeMethod, setDevoteeMethod] = useState<'email-otp' | 'phone-otp'>('email-otp');
+  // Devotee Login Methods: 'email-otp' | 'email-password'
+  const [devoteeMethod, setDevoteeMethod] = useState<'email-otp' | 'email-password'>('email-otp');
 
   // Multi-Factor Authentication Challenge State for Partners
   const [totpRequired, setTotpRequired] = useState(false);
@@ -574,8 +574,9 @@ export const Login: React.FC = () => {
                 {loginRole === 'devotee' && (
                   <div className="space-y-4 font-sans">
                     
-                    {/* Devotee Login Method Selector */}
+                    {/* Devotee Login Method Selector: Email OTP & Email Password (Mobile OTP commented out) */}
                     <div className="flex bg-black/40 border border-gold/20 p-1 rounded-xl text-xs font-bold font-cinzel">
+                      {/* Mobile OTP commented out per user request
                       <button
                         type="button"
                         onClick={() => { setDevoteeMethod('phone-otp'); resetFormStates(); }}
@@ -583,84 +584,25 @@ export const Login: React.FC = () => {
                       >
                         📱 {t('loginMethodPhone')}
                       </button>
+                      */}
                       <button
                         type="button"
                         onClick={() => { setDevoteeMethod('email-otp'); resetFormStates(); }}
                         className={`flex-1 py-2 rounded-lg transition-all ${devoteeMethod === 'email-otp' ? 'bg-maroon text-gold shadow-sm' : 'text-gold-pale/60 hover:text-gold'}`}
                       >
-                        ✉️ {t('loginMethodEmail')}
+                        ✉️ {t('loginMethodEmail')} (OTP)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => { setDevoteeMethod('email-password'); resetFormStates(); }}
+                        className={`flex-1 py-2 rounded-lg transition-all ${devoteeMethod === 'email-password' ? 'bg-maroon text-gold shadow-sm' : 'text-gold-pale/60 hover:text-gold'}`}
+                      >
+                        🔑 Email & Password
                       </button>
                     </div>
 
-                    {/* MOBILE NUMBER OTP FORM */}
-                    {devoteeMethod === 'phone-otp' ? (
-                      <form onSubmit={handlePhoneOtpSubmit} className="space-y-4">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                          <div>
-                            <label className="block text-xs font-medium text-gold-pale mb-1">
-                              {t('mobileNumberLabel')}:
-                            </label>
-                            <div className="relative flex items-center">
-                              <Phone className="absolute left-3 w-4 h-4 text-gold" />
-                              <input
-                                type="tel"
-                                required
-                                value={phone}
-                                onChange={(e) => setPhone(e.target.value)}
-                                className="w-full pl-9 pr-28 py-2.5 border border-gold/25 rounded-xl bg-white/5 text-gold-pale text-sm focus:outline-none focus:border-gold placeholder-gold-pale/40"
-                                placeholder={t('mobilePlaceholder')}
-                              />
-                              <button
-                                type="button"
-                                onClick={handleSendPhoneOtp}
-                                disabled={isLoading || resendTimer > 0}
-                                className="absolute right-1.5 px-3 py-1.5 bg-maroon hover:bg-maroon-md text-gold text-xs font-bold rounded-lg transition-colors disabled:opacity-50"
-                              >
-                                {resendTimer > 0 
-                                  ? `${t('resendOtpBtn')} (${resendTimer}s)` 
-                                  : (otpSent ? t('resendOtpBtn') : t('getOtpBtn'))}
-                              </button>
-                            </div>
-                          </div>
-
-                          <div>
-                            <label className="block text-xs font-medium text-gold-pale mb-1">
-                              {t('enterOtpLabel')}:
-                            </label>
-                            <div className="relative">
-                              <Lock className="absolute left-3 top-3 w-4 h-4 text-gold" />
-                              <input
-                                type="text"
-                                required
-                                value={otp}
-                                onChange={(e) => setOtp(e.target.value)}
-                                className="w-full pl-9 pr-3 py-2.5 border border-gold/25 rounded-xl bg-white/5 text-gold-pale text-sm text-center tracking-[0.4em] font-bold focus:outline-none focus:border-gold placeholder-gold-pale/40"
-                                placeholder="------"
-                                maxLength={6}
-                              />
-                            </div>
-                            <p className={`text-[11px] mt-1 font-semibold ${otpSent ? 'text-emerald-400' : 'text-amber-400'}`}>
-                              {otpSent ? t('otpSentText') : t('otpPendingText')}
-                            </p>
-                          </div>
-                        </div>
-
-                        {simulatedCode && (
-                          <div className="bg-amber-950/60 border border-amber-500/50 p-2 rounded-lg text-xs text-amber-300 text-center font-mono font-bold">
-                            🔑 Demo OTP Code: {simulatedCode}
-                          </div>
-                        )}
-
-                        <button
-                          type="submit"
-                          disabled={isLoading}
-                          className="w-full py-3 px-4 bg-gradient-to-r from-maroon to-[#6b0f24] hover:from-[#5c0b1e] hover:to-maroon text-gold font-bold font-cinzel text-xs uppercase tracking-wider rounded-xl border border-gold/30 shadow-md transition-all active:scale-[0.98]"
-                        >
-                          {isLoading ? t('verifyingBtn') : t('signInBtn')}
-                        </button>
-                      </form>
-                    ) : (
-                      /* EMAIL OTP FORM */
+                    {/* EMAIL OTP FORM */}
+                    {devoteeMethod === 'email-otp' ? (
                       <form onSubmit={handleEmailOtpSubmit} className="space-y-4">
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                           <div>
@@ -716,7 +658,7 @@ export const Login: React.FC = () => {
 
                         {simulatedCode && (
                           <div className="bg-amber-950/60 border border-amber-500/50 p-2 rounded-lg text-xs text-amber-300 text-center font-mono font-bold">
-                            🔑 Demo Code: {simulatedCode}
+                            🔑 Demo Email OTP Code: {simulatedCode}
                           </div>
                         )}
 
@@ -726,6 +668,53 @@ export const Login: React.FC = () => {
                           className="w-full py-3 px-4 bg-gradient-to-r from-maroon to-[#6b0f24] hover:from-[#5c0b1e] hover:to-maroon text-gold font-bold font-cinzel text-xs uppercase tracking-wider rounded-xl border border-gold/30 shadow-md transition-all active:scale-[0.98]"
                         >
                           {isLoading ? t('verifyingBtn') : t('signInBtn')}
+                        </button>
+                      </form>
+                    ) : (
+                      /* DEVOTEE EMAIL & PASSWORD FORM */
+                      <form onSubmit={handlePartnerLoginSubmit} className="space-y-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                          <div>
+                            <label className="block text-xs font-medium text-gold-pale mb-1">
+                              {t('emailAddrLabel')}:
+                            </label>
+                            <div className="relative">
+                              <Mail className="absolute left-3 top-3 w-4 h-4 text-gold" />
+                              <input
+                                type="email"
+                                required
+                                value={email}
+                                onChange={(e) => setEmail(e.target.value)}
+                                className="w-full pl-9 pr-3 py-2.5 border border-gold/25 rounded-xl bg-white/5 text-gold-pale text-sm focus:outline-none focus:border-gold placeholder-gold-pale/40"
+                                placeholder={t('emailPlaceholderInput')}
+                              />
+                            </div>
+                          </div>
+
+                          <div>
+                            <label className="block text-xs font-medium text-gold-pale mb-1">
+                              {t('passwordLabel')}:
+                            </label>
+                            <div className="relative">
+                              <Lock className="absolute left-3 top-3 w-4 h-4 text-gold" />
+                              <input
+                                type="password"
+                                required
+                                value={password}
+                                onChange={(e) => setPassword(e.target.value)}
+                                className="w-full pl-9 pr-3 py-2.5 border border-gold/25 rounded-xl bg-white/5 text-gold-pale text-sm focus:outline-none focus:border-gold placeholder-gold-pale/40"
+                                placeholder={t('passwordPlaceholder')}
+                              />
+                            </div>
+                          </div>
+                        </div>
+
+                        <button
+                          type="submit"
+                          disabled={isLoading}
+                          className="w-full py-3 px-4 bg-gradient-to-r from-maroon to-[#6b0f24] hover:from-[#5c0b1e] hover:to-maroon text-gold font-bold font-cinzel text-xs uppercase tracking-wider rounded-xl border border-gold/30 shadow-md transition-all active:scale-[0.98]"
+                        >
+                          {isLoading ? t('signingInBtn') : t('signInDashboardBtn')}
                         </button>
                       </form>
                     )}
