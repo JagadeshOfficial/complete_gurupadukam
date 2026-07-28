@@ -2,10 +2,9 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Navigate, Link } from 'react-router-dom';
 import { useAppContext } from '../context/AppContext';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
-import { Package, DollarSign, ShoppingBag, Edit2, Check, ArrowLeft, ClipboardList, ShieldAlert, X, Plus, Trash2, Users, Radio, Settings, Bell, FileText, ShieldCheck, MessageSquare, GraduationCap, Clock, MapPin, Shield, Lock, Globe, Megaphone, Store, Tag } from 'lucide-react';
+import { Package, DollarSign, ShoppingBag, Edit2, Check, ArrowLeft, ClipboardList, ShieldAlert, X, Plus, Trash2, Users, Radio, Settings, Bell, FileText, ShieldCheck, MessageSquare, GraduationCap, Clock, MapPin, Shield, Lock, Globe, Heart, Truck } from 'lucide-react';
 import { Product } from '../types';
 import { ImageUploadField } from '../components/ImageUploadField';
-import { INITIAL_STORE_BANNER_PROPOSALS } from '../constants';
 
 export const AdminDashboard: React.FC = () => {
   const { 
@@ -32,7 +31,7 @@ export const AdminDashboard: React.FC = () => {
   const isSuperAdmin = user?.role === 'super_admin';
 
   // Tabs
-  const [activeTab, setActiveTab] = useState<'inventory' | 'proposals' | 'orders' | 'finance' | 'users' | 'visitors' | 'config' | 'welfare' | 'satsang' | 'gurukulam' | 'home_banners' | 'banner_requests'>('inventory');
+  const [activeTab, setActiveTab] = useState<'inventory' | 'proposals' | 'orders' | 'finance' | 'users' | 'visitors' | 'config' | 'welfare' | 'satsang' | 'gurukulam'>('inventory');
   
   // Search state for Super Admin support lookup by Invoice ID
   const [searchQuery, setSearchQuery] = useState('');
@@ -153,94 +152,6 @@ export const AdminDashboard: React.FC = () => {
     return () => clearInterval(timer);
   }, []);
 
-  // Home Banner Proposals State (Store Offer Advertising)
-  const [bannerProposals, setBannerProposals] = useState<any[]>(() => {
-    try {
-      const saved = localStorage.getItem('gp_home_banner_proposals');
-      if (saved) return JSON.parse(saved);
-    } catch (e) {
-      console.error(e);
-    }
-    return INITIAL_STORE_BANNER_PROPOSALS;
-  });
-
-  const saveBannerProposals = (updated: any[]) => {
-    setBannerProposals(updated);
-    try {
-      localStorage.setItem('gp_home_banner_proposals', JSON.stringify(updated));
-    } catch (e) {
-      console.error(e);
-    }
-  };
-
-  const pendingBannerCount = useMemo(() => bannerProposals.filter((b: any) => b.status === 'pending').length, [bannerProposals]);
-
-  // Store Banner Request Modal Form State
-  const [showBannerModal, setShowBannerModal] = useState(false);
-  const [bannerStoreName, setBannerStoreName] = useState('');
-  const [bannerStoreLocation, setBannerStoreLocation] = useState('Hyderabad');
-  const [bannerTitle, setBannerTitle] = useState('');
-  const [bannerTagline, setBannerTagline] = useState('');
-  const [bannerDiscountOffer, setBannerDiscountOffer] = useState('FLAT 20% OFF');
-  const [bannerBadge, setBannerBadge] = useState('🔥 EXCLUSIVE STORE OFFER');
-  const [bannerImageUrl, setBannerImageUrl] = useState('');
-  const [bannerTargetLink, setBannerTargetLink] = useState('/marketplace');
-
-  const handleOpenBannerModal = () => {
-    setBannerStoreName(user?.name || 'Sri Srinivasa Samagri Stores');
-    setBannerStoreLocation(user?.location || 'Hyderabad');
-    setBannerTitle('');
-    setBannerTagline('');
-    setBannerDiscountOffer('FLAT 20% OFF');
-    setBannerBadge('🔥 EXCLUSIVE STORE OFFER');
-    setBannerImageUrl('https://images.unsplash.com/photo-1600093463592-8e36ae95ef56?auto=format&fit=crop&w=1200&q=80');
-    setBannerTargetLink('/marketplace');
-    setShowBannerModal(true);
-  };
-
-  const handleSubmitBannerRequest = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!bannerTitle.trim()) {
-      alert('Please enter a banner offer title');
-      return;
-    }
-    const newProposal = {
-      id: `ad-banner-${Date.now()}`,
-      storeName: bannerStoreName || 'Local Puja Store',
-      submittedBy: user?.name || 'Store Owner',
-      submittedRole: user?.role || 'admin',
-      storeLocation: bannerStoreLocation,
-      title: bannerTitle,
-      tagline: bannerTagline || 'Exclusive store offer for devotees',
-      discountOffer: bannerDiscountOffer || 'SPECIAL OFFER',
-      badge: bannerBadge,
-      imageUrl: bannerImageUrl || 'https://images.unsplash.com/photo-1600093463592-8e36ae95ef56?auto=format&fit=crop&w=1200&q=80',
-      targetLink: bannerTargetLink || '/marketplace',
-      placementSection: 'store_offers',
-      status: 'pending',
-      submittedAt: new Date().toISOString()
-    };
-
-    const updated = [newProposal, ...bannerProposals];
-    saveBannerProposals(updated);
-    setShowBannerModal(false);
-    alert('✦ Store Banner Advertising Proposal submitted successfully! It is now queued for Super Admin review & approval.');
-  };
-
-  const handleApproveBannerProposal = (id: string) => {
-    const updated = bannerProposals.map(b => b.id === id ? { ...b, status: 'approved' } : b);
-    saveBannerProposals(updated);
-    alert('✓ Store Offer Banner approved and published live to the Homepage!');
-  };
-
-  const handleRejectBannerProposal = (id: string) => {
-    const reason = prompt('Please enter rejection reason for store owner:', 'Offer details incomplete');
-    if (reason === null) return;
-    const updated = bannerProposals.map(b => b.id === id ? { ...b, status: 'rejected', rejectionReason: reason } : b);
-    saveBannerProposals(updated);
-    alert('✕ Banner request rejected.');
-  };
-
   // Gurukulam Class Sessional States
   const [classProposals, setClassProposals] = useState<any[]>([]);
   const [approvedClasses, setApprovedClasses] = useState<any[]>([]);
@@ -252,8 +163,9 @@ export const AdminDashboard: React.FC = () => {
   const [classTime, setClassTime] = useState('');
   const [classImage, setClassImage] = useState('');
   const [classDescription, setClassDescription] = useState('');
+
   const fetchClassProposals = async () => {
-    if (!token || (!isSuperAdmin && user?.role !== 'admin')) return;
+    if (!token || (!isSuperAdmin && user.role !== 'admin')) return;
     setLoadingClasses(true);
     try {
       const res = await fetch('/api/admin/class-proposals', {
@@ -1177,32 +1089,9 @@ export const AdminDashboard: React.FC = () => {
               <span className="bg-gold text-maroon-dk text-[9px] font-bold px-2 py-0.5 rounded-full">{classProposals.length}</span>
             )}
           </button>
-
-          {!isSuperAdmin && (
-            <button 
-              onClick={() => setActiveTab('home_banners')}
-              className={`w-full flex items-center justify-between px-4 py-3 rounded transition-colors font-cinzel text-xs tracking-wider uppercase ${activeTab === 'home_banners' ? 'bg-maroon text-gold-pale font-bold' : 'hover:bg-maroon/50'}`}
-            >
-              <span className="flex items-center gap-3"><Megaphone size={16} /> Home Banner & Offers</span>
-              {bannerProposals.filter(b => b.status === 'pending' && b.submittedBy === user?.name).length > 0 && (
-                <span className="bg-gold text-maroon-dk text-[9px] font-bold px-2 py-0.5 rounded-full">
-                  {bannerProposals.filter(b => b.status === 'pending' && b.submittedBy === user?.name).length}
-                </span>
-              )}
-            </button>
-          )}
-
+          
           {isSuperAdmin && (
             <>
-              <button 
-                onClick={() => setActiveTab('banner_requests')}
-                className={`w-full flex items-center justify-between px-4 py-3 rounded transition-colors font-cinzel text-xs tracking-wider uppercase ${activeTab === 'banner_requests' ? 'bg-maroon text-gold-pale font-bold' : 'hover:bg-maroon/50'}`}
-              >
-                <span className="flex items-center gap-3"><Megaphone size={16} /> Incoming Banner Requests</span>
-                {pendingBannerCount > 0 && (
-                  <span className="bg-gold text-maroon-dk text-[9px] font-bold px-2 py-0.5 rounded-full">{pendingBannerCount}</span>
-                )}
-              </button>
               <button 
                 onClick={() => setActiveTab('finance')}
                 className={`w-full flex items-center gap-3 px-4 py-3 rounded transition-colors font-cinzel text-xs tracking-wider uppercase ${activeTab === 'finance' ? 'bg-maroon text-gold-pale font-bold' : 'hover:bg-maroon/50'}`}
@@ -1212,14 +1101,9 @@ export const AdminDashboard: React.FC = () => {
 
               <button 
                 onClick={() => setActiveTab('users')}
-                className={`w-full flex items-center justify-between px-4 py-3 rounded transition-colors font-cinzel text-xs tracking-wider uppercase ${activeTab === 'users' ? 'bg-maroon text-gold-pale font-bold' : 'hover:bg-maroon/50'}`}
+                className={`w-full flex items-center gap-3 px-4 py-3 rounded transition-colors font-cinzel text-xs tracking-wider uppercase ${activeTab === 'users' ? 'bg-maroon text-gold-pale font-bold' : 'hover:bg-maroon/50'}`}
               >
-                <span className="flex items-center gap-3"><Users size={16} /> Registered Users</span>
-                {registeredUsers.filter(u => (u.is_blocked === 1 && u.role !== 'user') || (u.role === 'user' && u.purohit_specialization)).length > 0 && (
-                  <span className="bg-gold text-maroon-dk text-[9px] font-bold px-2 py-0.5 rounded-full">
-                    {registeredUsers.filter(u => (u.is_blocked === 1 && u.role !== 'user') || (u.role === 'user' && u.purohit_specialization)).length}
-                  </span>
-                )}
+                <Users size={16} /> Registered Users
               </button>
 
               <button 
@@ -1248,11 +1132,25 @@ export const AdminDashboard: React.FC = () => {
                   </span>
                 )}
               </button>
+
+              <Link
+                to="/admin/parinayam"
+                className="w-full flex items-center gap-3 px-4 py-3 rounded transition-colors font-cinzel text-xs tracking-wider uppercase hover:bg-maroon/50"
+              >
+                <Heart size={16} /> Parinayam Moderation
+              </Link>
             </>
           )}
-          
+
+          <Link
+            to="/hub"
+            className="w-full flex items-center gap-3 px-4 py-3 rounded transition-colors font-cinzel text-xs tracking-wider uppercase hover:bg-maroon/50"
+          >
+            <Truck size={16} /> Hub Operations
+          </Link>
+
           <div className="mt-auto pt-8">
-            <Link 
+            <Link
               to="/"
               className="w-full flex items-center gap-3 px-4 py-3 rounded transition-colors font-cinzel text-xs tracking-wider uppercase text-gold-pale hover:bg-maroon/50 border border-gold/20"
             >
@@ -1354,218 +1252,6 @@ export const AdminDashboard: React.FC = () => {
 
         {/* Dynamic Panels Content */}
         <div className="bg-white rounded shadow-sm border border-gray-200 overflow-hidden">
-          
-          {/* STORE OWNER / ADMIN HOME BANNER OFFERS TAB PANEL */}
-          {activeTab === 'home_banners' && (
-            <div className="space-y-6">
-              <div className="px-6 py-4 border-b border-gray-200 bg-gray-50 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-left">
-                <div>
-                  <h3 className="font-cinzel font-bold text-maroon uppercase tracking-wide flex items-center gap-2">
-                    <Megaphone size={18} /> Store Offer & Banner Advertising Manager
-                  </h3>
-                  <p className="text-[10px] text-gray-500 font-garamond italic mt-0.5">
-                    Propose promotional offer banners, store launch advertisements, or discount campaigns. Submissions are queued for Super Admin approval before publication.
-                  </p>
-                </div>
-                <button
-                  onClick={handleOpenBannerModal}
-                  className="bg-maroon hover:bg-maroon-md text-gold-pale px-4 py-2.5 font-cinzel text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 shadow-sm rounded-sm shrink-0 cursor-pointer"
-                >
-                  <Plus size={16} /> Request New Store Banner
-                </button>
-              </div>
-
-              {/* LIST OF SUBMITTED BANNER PROPOSALS */}
-              <div className="p-6 space-y-6 text-left">
-                <h4 className="font-cinzel text-xs font-bold text-gray-500 uppercase tracking-widest border-b pb-2">
-                  ✦ My Store Advertising Campaigns & Proposals ({bannerProposals.length})
-                </h4>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  {bannerProposals.map((banner) => (
-                    <div
-                      key={banner.id}
-                      className="bg-white border-2 border-gold/30 rounded-2xl overflow-hidden shadow-sm flex flex-col justify-between"
-                    >
-                      <div className="relative h-40 bg-black overflow-hidden">
-                        <img src={banner.imageUrl} alt={banner.title} className="w-full h-full object-cover opacity-90" />
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent"></div>
-                        <span className="absolute top-3 left-3 bg-maroon text-gold border border-gold/40 text-[9px] font-mono font-bold px-2.5 py-0.5 rounded-full uppercase">
-                          {banner.badge}
-                        </span>
-                        <span className={`absolute top-3 right-3 text-[9px] font-mono font-bold px-2 py-0.5 rounded-md uppercase border ${
-                          banner.status === 'approved' ? 'bg-emerald-100 text-emerald-800 border-emerald-300' :
-                          banner.status === 'rejected' ? 'bg-rose-100 text-rose-800 border-rose-300' :
-                          'bg-amber-100 text-amber-900 border-amber-300'
-                        }`}>
-                          {banner.status === 'approved' ? '✓ Approved & Live' : banner.status === 'rejected' ? '✕ Rejected' : '⏳ Pending Super Admin Approval'}
-                        </span>
-                        <div className="absolute bottom-2 left-3 right-3 text-white">
-                          <span className="text-[9px] font-mono text-gold font-bold block">{banner.storeName} (📍 {banner.storeLocation})</span>
-                          <h5 className="font-cinzel font-bold text-sm text-white line-clamp-1">{banner.title}</h5>
-                        </div>
-                      </div>
-
-                      <div className="p-4 space-y-2 text-xs flex-1 flex flex-col justify-between">
-                        <div>
-                          <span className="bg-amber-50 text-amber-900 border border-amber-200 text-[10px] font-mono font-bold px-2 py-0.5 rounded inline-block mb-1">
-                            {banner.discountOffer}
-                          </span>
-                          <p className="text-gray-600 font-sans leading-relaxed">{banner.tagline}</p>
-                        </div>
-
-                        {banner.rejectionReason && (
-                          <p className="text-[10px] text-rose-700 font-mono bg-rose-50 border border-rose-200 p-2 rounded">
-                            <strong>Rejection Reason:</strong> {banner.rejectionReason}
-                          </p>
-                        )}
-
-                        <div className="pt-2 border-t border-gray-100 flex items-center justify-between text-[10px] font-mono text-gray-400">
-                          <span>Target: {banner.targetLink}</span>
-                          <span>{new Date(banner.submittedAt).toLocaleDateString()}</span>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* SUPER ADMIN INCOMING BANNER REQUESTS TAB PANEL */}
-          {activeTab === 'banner_requests' && isSuperAdmin && (
-            <div className="space-y-6">
-              <div className="px-6 py-4 border-b border-gray-200 bg-gray-50 flex justify-between items-center text-left">
-                <div>
-                  <h3 className="font-cinzel font-bold text-maroon uppercase tracking-wide flex items-center gap-2">
-                    <Megaphone size={18} /> Super Admin Store Banner Approvals Desk
-                  </h3>
-                  <p className="text-[10px] text-gray-500 font-garamond italic mt-0.5">
-                    Review and approve incoming store offer advertisements and banner campaign requests submitted by local store owners and hub admins.
-                  </p>
-                </div>
-                <span className="bg-maroon text-gold-pale px-3 py-1 font-mono text-xs font-bold rounded-full">
-                  Pending: {pendingBannerCount}
-                </span>
-              </div>
-
-              {/* PENDING APPROVAL QUEUE */}
-              <div className="p-6 space-y-6 text-left">
-                <h4 className="font-cinzel text-xs font-bold text-amber-800 uppercase tracking-widest border-b border-amber-200 pb-2">
-                  ⏳ Pending Store Advertising Proposals ({bannerProposals.filter(b => b.status === 'pending').length})
-                </h4>
-
-                {bannerProposals.filter(b => b.status === 'pending').length === 0 ? (
-                  <div className="p-8 text-center text-gray-400 font-garamond italic border-2 border-dashed border-gray-200 rounded-xl">
-                    No pending store offer banner requests. All advertising proposals are reviewed! ✦
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    {bannerProposals.filter(b => b.status === 'pending').map((banner) => (
-                      <div key={banner.id} className="bg-white border-2 border-amber-300 rounded-2xl overflow-hidden shadow-md space-y-3 flex flex-col justify-between">
-                        <div>
-                          <div className="relative h-44 bg-black overflow-hidden">
-                            <img src={banner.imageUrl} alt={banner.title} className="w-full h-full object-cover opacity-90" />
-                            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent"></div>
-                            <span className="absolute top-3 left-3 bg-amber-500 text-maroon-dk font-mono font-extrabold text-[9px] px-2.5 py-0.5 rounded-full uppercase">
-                              {banner.badge}
-                            </span>
-                            <span className="absolute top-3 right-3 bg-maroon text-gold font-mono font-bold text-[9px] px-2 py-0.5 rounded">
-                              📍 {banner.storeLocation}
-                            </span>
-                            <div className="absolute bottom-2 left-3 right-3 text-white">
-                              <span className="text-[10px] font-mono text-gold font-bold block">{banner.storeName}</span>
-                              <h5 className="font-cinzel font-bold text-base text-white">{banner.title}</h5>
-                            </div>
-                          </div>
-
-                          <div className="p-4 space-y-2 text-xs">
-                            <div className="flex items-center justify-between text-[11px] font-mono text-gray-500">
-                              <span>Proposer: <strong>{banner.submittedBy}</strong></span>
-                              <span>{new Date(banner.submittedAt).toLocaleDateString()}</span>
-                            </div>
-                            <span className="bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-mono font-bold px-2 py-0.5 rounded inline-block">
-                              {banner.discountOffer}
-                            </span>
-                            <p className="text-gray-700 font-sans">{banner.tagline}</p>
-                          </div>
-                        </div>
-
-                        <div className="p-4 bg-gray-50 border-t border-gray-100 flex items-center justify-between gap-3">
-                          <button
-                            onClick={() => handleRejectBannerProposal(banner.id)}
-                            className="w-1/2 bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-300 font-cinzel font-bold text-xs py-2.5 rounded-xl transition-all flex items-center justify-center gap-1 cursor-pointer"
-                          >
-                            <X size={14} /> Reject Request
-                          </button>
-                          <button
-                            onClick={() => handleApproveBannerProposal(banner.id)}
-                            className="w-1/2 bg-emerald-700 hover:bg-emerald-600 text-white font-cinzel font-bold text-xs py-2.5 rounded-xl transition-all shadow flex items-center justify-center gap-1 cursor-pointer"
-                          >
-                            <Check size={14} /> Approve & Publish
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {/* ALL APPROVED & REJECTED PROPOSALS HISTORY */}
-                <h4 className="font-cinzel text-xs font-bold text-gray-500 uppercase tracking-widest border-b pb-2 pt-6">
-                  ✦ Published & Historical Store Ad Banners ({bannerProposals.filter(b => b.status !== 'pending').length})
-                </h4>
-
-                <div className="overflow-x-auto border border-gray-200 rounded-xl">
-                  <table className="w-full text-left text-xs text-gray-700">
-                    <thead className="bg-gray-100 text-[10px] font-mono uppercase font-bold text-gray-600 border-b">
-                      <tr>
-                        <th className="p-3">Store Name</th>
-                        <th className="p-3">Banner Offer</th>
-                        <th className="p-3">Location</th>
-                        <th className="p-3">Discount</th>
-                        <th className="p-3">Status</th>
-                        <th className="p-3">Action</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-gray-100 font-sans">
-                      {bannerProposals.filter(b => b.status !== 'pending').map((banner) => (
-                        <tr key={banner.id} className="hover:bg-gray-50">
-                          <td className="p-3 font-bold text-maroon">{banner.storeName}</td>
-                          <td className="p-3 font-semibold">{banner.title}</td>
-                          <td className="p-3 font-mono">{banner.storeLocation}</td>
-                          <td className="p-3 font-mono font-bold text-amber-800">{banner.discountOffer}</td>
-                          <td className="p-3">
-                            <span className={`text-[9px] font-mono font-bold px-2 py-0.5 rounded ${
-                              banner.status === 'approved' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
-                            }`}>
-                              {banner.status.toUpperCase()}
-                            </span>
-                          </td>
-                          <td className="p-3">
-                            {banner.status === 'approved' ? (
-                              <button
-                                onClick={() => handleRejectBannerProposal(banner.id)}
-                                className="text-[10px] font-bold text-rose-700 hover:underline cursor-pointer"
-                              >
-                                Unpublish / Take Down
-                              </button>
-                            ) : (
-                              <button
-                                onClick={() => handleApproveBannerProposal(banner.id)}
-                                className="text-[10px] font-bold text-emerald-700 hover:underline cursor-pointer"
-                              >
-                                Re-Approve
-                              </button>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-          )}
           
           {/* GURUKULAM SESSONAL TAB PANEL */}
           {activeTab === 'gurukulam' && (
@@ -2716,7 +2402,7 @@ export const AdminDashboard: React.FC = () => {
                 <div className="border p-5 rounded bg-gray-50 space-y-3">
                   <h4 className="font-cinzel text-sm font-bold text-maroon uppercase tracking-widest mb-2">Razorpay Checkout Gateway</h4>
                   <p>Status: <span className="text-green-700 font-bold">ACTIVE (Pre-authorized sandbox)</span></p>
-                  <p>Key ID Mapping: <span className="font-mono text-gray-800">{import.meta.env.VITE_RAZORPAY_KEY || 'rzp_test_mockkey'}</span></p>
+                  <p>Key ID Mapping: <span className="font-mono text-gray-800">{getRazorpayKey()}</span></p>
                   <p className="text-[10px] text-gray-400 leading-normal mt-2">
                     * To change details, insert your `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` inside the `.env.local` file at `/backend/.env.local`.
                   </p>
@@ -3174,7 +2860,7 @@ export const AdminDashboard: React.FC = () => {
                                 <span className="text-gray-400 italic font-garamond">No responses offered yet.</span>
                               ) : (
                                 <div className="space-y-2">
-                                  {q.replies.map((r: any) => (
+                                  {q.replies.map(r => (
                                     <div key={r.id} className="border-l border-gold/30 pl-2 text-[10px] space-y-0.5">
                                       <div className="flex items-center gap-1 font-cinzel text-maroon font-bold">
                                         <span>{r.replier_name} ({r.replier_role})</span>
@@ -3870,140 +3556,6 @@ export const AdminDashboard: React.FC = () => {
               className="w-full bg-maroon text-gold-pale hover:bg-maroon-md font-cinzel font-bold text-xs uppercase tracking-widest py-3.5 rounded-sm shadow-md transition-colors"
             >
               {hubModalMode === 'add' ? 'Add Hub Office ✦' : 'Update Hub Office ✦'}
-            </button>
-          </form>
-        </div>
-      )}
-
-      {/* STORE OWNER BANNER REQUEST FORM MODAL */}
-      {showBannerModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <form 
-            onSubmit={handleSubmitBannerRequest} 
-            className="bg-white border-2 border-gold rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl font-sans relative"
-          >
-            <div className="flex justify-between items-center border-b border-gray-100 pb-3">
-              <h3 className="font-cinzel text-base font-bold text-maroon uppercase tracking-wide flex items-center gap-2">
-                <Megaphone size={18} /> Request Store Offer Banner
-              </h3>
-              <button 
-                type="button" 
-                onClick={() => setShowBannerModal(false)} 
-                className="text-gray-400 hover:text-maroon text-lg cursor-pointer"
-              >
-                ✕
-              </button>
-            </div>
-
-            <div className="space-y-3 text-xs text-left">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <span className="text-[10px] uppercase font-bold text-gray-500 block mb-1">Store Name *</span>
-                  <input 
-                    type="text" 
-                    required 
-                    value={bannerStoreName} 
-                    onChange={(e) => setBannerStoreName(e.target.value)} 
-                    placeholder="e.g. Sri Srinivasa Samagri Stores"
-                    className="block w-full px-3 py-2 border border-gray-200 text-gray-900 focus:outline-none focus:ring-1 focus:ring-maroon bg-white rounded-lg font-semibold"
-                  />
-                </div>
-
-                <div>
-                  <span className="text-[10px] uppercase font-bold text-gray-500 block mb-1">Store Location Hub *</span>
-                  <select 
-                    value={bannerStoreLocation} 
-                    onChange={(e) => setBannerStoreLocation(e.target.value)} 
-                    className="block w-full px-3 py-2 border border-gray-200 text-gray-900 focus:outline-none focus:ring-1 focus:ring-maroon bg-white rounded-lg font-semibold cursor-pointer"
-                  >
-                    <option value="Hyderabad">Hyderabad</option>
-                    <option value="Bengaluru">Bengaluru</option>
-                    <option value="Chennai">Chennai</option>
-                    <option value="Varanasi">Varanasi</option>
-                    <option value="Tirupati">Tirupati</option>
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <span className="text-[10px] uppercase font-bold text-gray-500 block mb-1">Banner Offer Title *</span>
-                <input 
-                  type="text" 
-                  required 
-                  value={bannerTitle} 
-                  onChange={(e) => setBannerTitle(e.target.value)} 
-                  placeholder="e.g. Shravana Special Organic Pasupu-Kumkum Offer"
-                  className="block w-full px-3 py-2 border border-gray-200 text-gray-900 focus:outline-none focus:ring-1 focus:ring-maroon bg-white rounded-lg font-semibold"
-                />
-              </div>
-
-              <div>
-                <span className="text-[10px] uppercase font-bold text-gray-500 block mb-1">Offer Tagline / Details *</span>
-                <input 
-                  type="text" 
-                  required 
-                  value={bannerTagline} 
-                  onChange={(e) => setBannerTagline(e.target.value)} 
-                  placeholder="e.g. Flat 20% OFF on all Pure Cow Ghee & Consecrated Samagri Kits"
-                  className="block w-full px-3 py-2 border border-gray-200 text-gray-900 focus:outline-none focus:ring-1 focus:ring-maroon bg-white rounded-lg"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <span className="text-[10px] uppercase font-bold text-gray-500 block mb-1">Discount Tag *</span>
-                  <input 
-                    type="text" 
-                    required 
-                    value={bannerDiscountOffer} 
-                    onChange={(e) => setBannerDiscountOffer(e.target.value)} 
-                    placeholder="e.g. FLAT 20% OFF / BUY 1 GET 1"
-                    className="block w-full px-3 py-2 border border-gray-200 text-gray-900 focus:outline-none focus:ring-1 focus:ring-maroon bg-white rounded-lg font-mono font-bold"
-                  />
-                </div>
-
-                <div>
-                  <span className="text-[10px] uppercase font-bold text-gray-500 block mb-1">Offer Badge *</span>
-                  <select 
-                    value={bannerBadge} 
-                    onChange={(e) => setBannerBadge(e.target.value)} 
-                    className="block w-full px-3 py-2 border border-gray-200 text-gray-900 focus:outline-none focus:ring-1 focus:ring-maroon bg-white rounded-lg font-semibold cursor-pointer"
-                  >
-                    <option value="🔥 EXCLUSIVE STORE OFFER">🔥 EXCLUSIVE STORE OFFER</option>
-                    <option value="✨ NEW STORE LAUNCH">✨ NEW STORE LAUNCH</option>
-                    <option value="🌸 SHRAVANA DISCOUNT">🌸 SHRAVANA DISCOUNT</option>
-                    <option value="🌱 ORGANIC SPECIAL">🌱 ORGANIC SPECIAL</option>
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <ImageUploadField
-                  label="Banner Promotional Image *"
-                  value={bannerImageUrl}
-                  onChange={setBannerImageUrl}
-                  placeholder="Banner image URL or upload image"
-                />
-              </div>
-
-              <div>
-                <span className="text-[10px] uppercase font-bold text-gray-500 block mb-1">Target Link *</span>
-                <input 
-                  type="text" 
-                  required 
-                  value={bannerTargetLink} 
-                  onChange={(e) => setBannerTargetLink(e.target.value)} 
-                  placeholder="e.g. /marketplace?store=srinivasa"
-                  className="block w-full px-3 py-2 border border-gray-200 text-gray-900 focus:outline-none focus:ring-1 focus:ring-maroon bg-white rounded-lg font-mono"
-                />
-              </div>
-            </div>
-
-            <button 
-              type="submit"
-              className="w-full bg-maroon text-gold-pale hover:bg-maroon-md font-cinzel font-bold text-xs uppercase tracking-widest py-3.5 rounded-xl shadow-md transition-colors cursor-pointer"
-            >
-              Submit Proposal for Super Admin Review ✦
             </button>
           </form>
         </div>

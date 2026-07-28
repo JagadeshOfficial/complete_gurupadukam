@@ -1,11 +1,11 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { Product, User, CartItem, Order, Proposal, ShippingAddress } from '../types';
-import { translations, LanguageCode } from '../translations';
+import { translations } from '../translations';
 import { INITIAL_PRODUCTS } from '../constants';
 
 interface AppContextType {
-  language: LanguageCode;
-  setLanguage: (lang: LanguageCode) => void;
+  language: 'en' | 'te';
+  setLanguage: (lang: 'en' | 'te') => void;
   t: (key: string) => string;
   user: User | null;
   token: string | null;
@@ -16,9 +16,8 @@ interface AppContextType {
   proposals: Proposal[];
   notifications: any[];
   isLoading: boolean;
-  setIsLoading: (loading: boolean) => void;
   error: string | null;
-  login: (role: 'user' | 'admin' | 'super_admin' | 'purohit' | 'cottage_partner', name: string, email: string) => void;
+  login: (role: 'user' | 'admin' | 'super_admin', name: string, email: string) => void;
   logout: () => void;
   loginWithEmail: (email: string, password: string, totp?: string) => Promise<any>;
   loginWithOtp: (phone: string, otp: string, name?: string, role?: string) => Promise<boolean>;
@@ -61,16 +60,19 @@ interface AppContextType {
   submitQuoteRequest: (details: any) => Promise<boolean>;
   acceptQuote: (quoteId: string) => Promise<boolean>;
   rejectQuote: (quoteId: string) => Promise<boolean>;
-  aiMessages: Array<{ sender: 'bot' | 'user'; text: string; action?: { type: string; payload: any } }>;
-  setAiMessages: React.Dispatch<React.SetStateAction<Array<{ sender: 'bot' | 'user'; text: string; action?: { type: string; payload: any } }>>>;
+  wishlist: any[];
+  loadWishlist: () => Promise<void>;
+  addToWishlist: (productId: string) => Promise<boolean>;
+  removeFromWishlist: (productId: string) => Promise<boolean>;
+  isWishlisted: (productId: string) => boolean;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const [language, setLanguageState] = useState<LanguageCode>((localStorage.getItem('gp_lang') as LanguageCode) || 'en');
+  const [language, setLanguageState] = useState<'en' | 'te'>((localStorage.getItem('gp_lang') as 'en' | 'te') || 'en');
 
-  const setLanguage = (lang: LanguageCode) => {
+  const setLanguage = (lang: 'en' | 'te') => {
     setLanguageState(lang);
     localStorage.setItem('gp_lang', lang);
   };
@@ -89,9 +91,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [notifications, setNotifications] = useState<any[]>([]);
   const [welfareLedger, setWelfareLedger] = useState<any[]>([]);
   const [devoteeQuotes, setDevoteeQuotes] = useState<any[]>([]);
-  const [aiMessages, setAiMessages] = useState<Array<{ sender: 'bot' | 'user'; text: string; action?: { type: string; payload: any } }>>([
-    { sender: 'bot', text: 'Please select your preferred language / దయచేసి మీ భాషను ఎంచుకోండి / कृपया अपनी भाषा चुनें', action: { type: 'show_languages', payload: {} } }
-  ]);
+  const [wishlist, setWishlist] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -156,6 +156,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     if (user) {
       loadOrders();
       loadDevoteeQuotes();
+      loadWishlist();
       if (user.role === 'admin' || user.role === 'super_admin') {
         loadProposals();
         loadNotifications();
@@ -165,11 +166,12 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       setProposals([]);
       setNotifications([]);
       setDevoteeQuotes([]);
+      setWishlist([]);
     }
   }, [user]);
 
   // 2. Auth Actions
-  const login = (role: 'user' | 'admin' | 'super_admin' | 'purohit' | 'cottage_partner', name: string, email: string) => {
+  const login = (role: 'user' | 'admin' | 'super_admin', name: string, email: string) => {
     // Basic synchronous setter (keeps compatibility with local scripts)
     const mockUser: User = { id: 'usr-mock', name, email, role };
     setUser(mockUser);
@@ -205,19 +207,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         return { success: false, message: data.message || 'Login failed.' };
       }
     } catch (e) {
-      console.warn('Network request failed, activating instant auth fallback:', e);
-      const mockUser = {
-        id: 'devotee_' + Date.now(),
-        name: email.split('@')[0] || 'Devotee',
-        email: email,
-        role: 'user' as const,
-        location: 'Hyderabad' as const
-      };
-      const mockToken = 'mock_token_' + Date.now();
-      setUser(mockUser as any);
-      setToken(mockToken);
-      localStorage.setItem('gp_token', mockToken);
-      return { success: true, user: mockUser };
+      setError('Connection to server failed.');
+      return { success: false, message: 'Connection to server failed.' };
     } finally {
       setIsLoading(false);
     }
@@ -243,13 +234,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         return false;
       }
     } catch (e) {
-      console.warn('Network request failed, activating instant OTP fallback:', e);
-      const mockUser = { id: 'devotee_' + Date.now(), name: name || 'Devotee', email: 'user_' + phone.replace(/\D/g, '') + '@gurupadukam.com', phone: phone, role: (role as any) || 'user', location: 'Hyderabad' as const };
-      const mockToken = 'mock_token_' + Date.now();
-      setUser(mockUser as any);
-      setToken(mockToken);
-      localStorage.setItem('gp_token', mockToken);
-      return true;
+      setError('Connection to server failed.');
+      return false;
     } finally {
       setIsLoading(false);
     }
@@ -275,13 +261,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         return false;
       }
     } catch (e) {
-      console.warn('Network request failed, activating instant Email OTP fallback:', e);
-      const mockUser = { id: 'devotee_' + Date.now(), name: email.split('@')[0] || 'Devotee', email: email, role: 'user' as const, location: 'Hyderabad' as const };
-      const mockToken = 'mock_token_' + Date.now();
-      setUser(mockUser as any);
-      setToken(mockToken);
-      localStorage.setItem('gp_token', mockToken);
-      return true;
+      setError('Connection to server failed.');
+      return false;
     } finally {
       setIsLoading(false);
     }
@@ -772,16 +753,67 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     }
   };
 
+  // 7. Wishlist Actions
+  const loadWishlist = async () => {
+    const currentToken = localStorage.getItem('gp_token') || token;
+    if (!currentToken) return;
+    try {
+      const res = await fetch('/api/wishlist', { headers: getAuthHeaders() });
+      if (res.ok) {
+        setWishlist(await res.json());
+      }
+    } catch (e) {
+      console.error('Error loading wishlist', e);
+    }
+  };
+
+  const addToWishlist = async (productId: string): Promise<boolean> => {
+    try {
+      const res = await fetch('/api/wishlist', {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ productId })
+      });
+      if (res.ok) {
+        loadWishlist();
+        return true;
+      }
+      return false;
+    } catch (e) {
+      return false;
+    }
+  };
+
+  const removeFromWishlist = async (productId: string): Promise<boolean> => {
+    try {
+      const res = await fetch(`/api/wishlist/${productId}`, {
+        method: 'DELETE',
+        headers: getAuthHeaders()
+      });
+      if (res.ok) {
+        setWishlist(prev => prev.filter((w: any) => w.id !== productId));
+        return true;
+      }
+      return false;
+    } catch (e) {
+      return false;
+    }
+  };
+
+  const isWishlisted = (productId: string): boolean => {
+    return wishlist.some((w: any) => w.id === productId);
+  };
+
   return (
     <AppContext.Provider value={{
       language, setLanguage, t,
-      user, token, products, productsLoading, cart, orders, proposals, notifications, isLoading, setIsLoading, error,
+      user, token, products, productsLoading, cart, orders, proposals, notifications, isLoading, error,
       login, logout, loginWithEmail, loginWithOtp, loginWithEmailOtp, loginWithGoogle, loginWithFirebasePhoneToken, registerUser, sendOtp,
       loadProducts, updateProductStock, submitProductProposal, approveProposal, rejectProposal, loadProposals, loadNotifications, markNotificationRead,
       addToCart, removeFromCart, clearCart, placeOrder, createRazorpayOrder, submitOrder, loadOrders, getTrackingTimeline,
       welfareLedger, loadWelfareLedger, submitPurohitProposal,
       devoteeQuotes, loadDevoteeQuotes, submitQuoteRequest, acceptQuote, rejectQuote,
-      aiMessages, setAiMessages
+      wishlist, loadWishlist, addToWishlist, removeFromWishlist, isWishlisted
     }}>
       {children}
     </AppContext.Provider>

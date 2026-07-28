@@ -12,25 +12,20 @@ export interface Product {
   isOrganic?: boolean;
 }
 
-// Added optional communication_preferences and extended role
 export interface User {
   id: string;
   name: string;
   email: string;
   phone?: string;
-  role: 'user' | 'admin' | 'super_admin' | 'purohit' | 'cottage_partner';
-  location?: 'Hyderabad' | 'Bengaluru' | 'Chennai' | null;
-  communication_preferences?: {
-    email: boolean;
-    sms: boolean;
-    whatsapp: boolean;
-  };
+  role: 'user' | 'admin' | 'super_admin' | 'purohit' | 'cottage_partner' | 'hub_manager';
+  location?: string | null;
+  hub_id?: string | null;
+  communication_preferences?: string | { sms: boolean; whatsapp: boolean; email: boolean };
+  is_blocked?: number;
 }
 
-// Added optional weightGrams to CartItem for future use
 export interface CartItem extends Product {
   quantity: number;
-  weightGrams?: number;
 }
 
 export interface ShippingAddress {
@@ -55,7 +50,7 @@ export interface Order {
   paymentStatus: string;
   shiprocketShipmentId?: string;
   shiprocketAwb?: string;
-  status: 'Processing' | 'Shipped' | 'In Transit' | 'Delivered' | 'Cancelled' | 'Cancellation Pending';
+  status: 'Processing' | 'Shipped' | 'In Transit' | 'Delivered';
   date: string;
 }
 
@@ -64,27 +59,9 @@ export interface Proposal {
   proposer_id: string;
   proposer_name: string;
   proposer_location: string;
-  action_type: 'edit_stock' | 'edit_product' | 'add_product' | 'add_purohit';
+  action_type: 'edit_stock' | 'edit_product' | 'add_product';
   product_id: string;
   details: any;
   status: 'pending' | 'approved' | 'rejected';
   created_at: string;
-}
-
-export interface HomeBannerProposal {
-  id: string;
-  storeName: string;
-  submittedBy: string;
-  submittedRole: string;
-  storeLocation: string;
-  title: string;
-  tagline: string;
-  discountOffer: string;
-  badge: string;
-  imageUrl: string;
-  targetLink: string;
-  placementSection: 'hero_slider' | 'store_offers' | 'spotlight_cards';
-  status: 'pending' | 'approved' | 'rejected';
-  submittedAt: string;
-  rejectionReason?: string;
 }

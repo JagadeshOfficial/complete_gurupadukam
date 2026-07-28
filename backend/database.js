@@ -444,9 +444,16 @@ function initializeDatabaseSQLite() {
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )`);
 
-
+    db.run(`CREATE TABLE IF NOT EXISTS wishlist (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      product_id TEXT NOT NULL,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )`);
 
     // Schema updates (column modifications)
+    db.run(`ALTER TABLE orders ADD COLUMN hub_id TEXT`, (err) => {});
+    db.run(`ALTER TABLE users ADD COLUMN hub_id TEXT`, (err) => {});
     db.run(`ALTER TABLE parinayam_profiles ADD COLUMN is_closed INTEGER DEFAULT 0`, (err) => {});
     db.run(`ALTER TABLE users ADD COLUMN is_blocked INTEGER DEFAULT 0`, (err) => {});
     db.run(`ALTER TABLE purohit_bookings ADD COLUMN items TEXT`, (err) => {});
@@ -511,6 +518,9 @@ function initializeDatabaseSQLite() {
     db.run(`CREATE INDEX IF NOT EXISTS idx_proposals_status ON proposals(status)`);
     db.run(`CREATE INDEX IF NOT EXISTS idx_purohit_reviews_purohit ON purohit_reviews(purohit_id)`);
     db.run(`CREATE INDEX IF NOT EXISTS idx_classes_status ON classes(status)`);
+    db.run(`CREATE INDEX IF NOT EXISTS idx_wishlist_user ON wishlist(user_id)`);
+    db.run(`CREATE INDEX IF NOT EXISTS idx_orders_hub ON orders(hub_id)`);
+    db.run(`CREATE INDEX IF NOT EXISTS idx_users_hub ON users(hub_id)`);
 
     console.log('✦ SQLite database tables verified successfully.');
     await runSeeds();
@@ -905,6 +915,22 @@ async function initializeDatabaseMySQL() {
     } catch (e) {}
 
     try {
+      await mysqlPool.query(`CREATE TABLE IF NOT EXISTS wishlist (
+        id VARCHAR(255) PRIMARY KEY,
+        user_id VARCHAR(255) NOT NULL,
+        product_id VARCHAR(255) NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      )`);
+    } catch (e) {}
+
+    try {
+      await mysqlPool.query(`ALTER TABLE orders ADD COLUMN hub_id VARCHAR(255)`);
+    } catch (e) {}
+    try {
+      await mysqlPool.query(`ALTER TABLE users ADD COLUMN hub_id VARCHAR(255)`);
+    } catch (e) {}
+
+    try {
       await mysqlPool.query(`ALTER TABLE parinayam_profiles ADD COLUMN is_closed INT DEFAULT 0`);
     } catch (e) {}
 
@@ -958,6 +984,15 @@ async function initializeDatabaseMySQL() {
     } catch (e) {}
     try {
       await mysqlPool.query(`CREATE INDEX idx_classes_status ON classes(status)`);
+    } catch (e) {}
+    try {
+      await mysqlPool.query(`CREATE INDEX idx_wishlist_user ON wishlist(user_id)`);
+    } catch (e) {}
+    try {
+      await mysqlPool.query(`CREATE INDEX idx_orders_hub ON orders(hub_id)`);
+    } catch (e) {}
+    try {
+      await mysqlPool.query(`CREATE INDEX idx_users_hub ON users(hub_id)`);
     } catch (e) {}
 
     console.log('✦ Hostinger MySQL database tables verified successfully.');
@@ -1205,6 +1240,41 @@ async function seedUsers() {
       }
     }
     console.log('✦ Seeded 5 Vetted Priests in users table.');
+
+    // Seed Demo Artisan (Cottage Partner) user
+    // NOTE: role must be 'cottage_partner' to match Layout.tsx / CottageDashboard.tsx role checks.
+    // Previously seeded as role 'artisan', which silently locked this demo account out of /cottage.
+    const existingArtisan = await dbGet("SELECT * FROM users WHERE email = 'artisan@gurupadukam.com'");
+    if (!existingArtisan) {
+      await dbRun(
+        "INSERT INTO users (id, name, email, password_hash, role, phone, location) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        ['artisan_1', 'Sacred Crafts Artisan', 'artisan@gurupadukam.com', passwordHash, 'cottage_partner', '+919876543299', 'Pochampally']
+      );
+      console.log('✦ Seeded Demo Cottage Partner user (artisan@gurupadukam.com).');
+    } else if (existingArtisan.role === 'artisan') {
+      await dbRun("UPDATE users SET role = 'cottage_partner' WHERE id = 'artisan_1'", []);
+      console.log('✦ Fixed legacy artisan_1 role: artisan -> cottage_partner.');
+    }
+
+    // Seed Demo Hub Manager user (staffs hub-1 / Nizampet Main Hub)
+    const existingHubMgr = await dbGet("SELECT * FROM users WHERE email = 'hub@gurupadukam.com'");
+    if (!existingHubMgr) {
+      await dbRun(
+        "INSERT INTO users (id, name, email, password_hash, role, phone, location, hub_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        ['hub_mgr_1', 'Nizampet Hub Manager', 'hub@gurupadukam.com', passwordHash, 'hub_manager', '+919876543298', 'Hyderabad', 'hub-1']
+      );
+      console.log('✦ Seeded Demo Hub Manager user (hub@gurupadukam.com / hub-1).');
+    }
+
+    // Seed Demo Devotee user
+    const existingDevotee = await dbGet("SELECT * FROM users WHERE email = 'devotee@gurupadukam.com' OR phone = '+919876543200' OR phone = '9876543200'");
+    if (!existingDevotee) {
+      await dbRun(
+        "INSERT INTO users (id, name, email, password_hash, role, phone, location) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        ['devotee_1', 'Vaidika Devotee', 'devotee@gurupadukam.com', passwordHash, 'user', '9876543200', 'Hyderabad']
+      );
+      console.log('✦ Seeded Demo Devotee user (devotee@gurupadukam.com / 9876543200).');
+    }
   } catch (err) {
     console.error('Error seeding users:', err.message);
   }

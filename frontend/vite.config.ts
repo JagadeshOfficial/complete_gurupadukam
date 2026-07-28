@@ -12,7 +12,7 @@ export default defineConfig(({ mode }) => {
       server: {
         proxy: {
           '/api': {
-            target: 'http://127.0.0.1:5000',
+            target: 'http://127.0.0.1:5001',
             changeOrigin: true,
             configure: (proxy) => {
               proxy.on('error', (err) => {
@@ -21,7 +21,7 @@ export default defineConfig(({ mode }) => {
             }
           },
           '/api-proxy': {
-            target: 'http://127.0.0.1:5000',
+            target: 'http://127.0.0.1:5001',
             changeOrigin: true,
             configure: (proxy) => {
               proxy.on('error', (err) => {
@@ -30,7 +30,7 @@ export default defineConfig(({ mode }) => {
             }
           },
           '/ws-proxy': {
-            target: 'ws://127.0.0.1:5000',
+            target: 'ws://127.0.0.1:5001',
             ws: true,
             configure: (proxy) => {
               proxy.on('error', (err) => {

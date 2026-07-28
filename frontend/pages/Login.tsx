@@ -1,41 +1,65 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAppContext } from '../context/AppContext';
 import { LOGO_URL } from '../constants';
-import { 
-  Mail, Lock, Phone, ArrowRight, ShieldCheck, Key, CheckCircle, 
-  Smartphone, User, Briefcase, HelpCircle, Flame, HeartHandshake, MapPin, Sparkles
-} from 'lucide-react';
-import { auth, isFirebaseConfigured } from '../context/FirebaseConfig';
+import { Mail, Lock, Phone, ArrowRight, ShieldCheck, Key, CheckCircle, Smartphone, User, Briefcase, HelpCircle, Flame, HeartHandshake, Sparkles, Award, Globe, BookOpen, Star, Sun, MapPin } from 'lucide-react';
+import { auth } from '../src/firebase';
 import { RecaptchaVerifier, signInWithPhoneNumber, ConfirmationResult } from 'firebase/auth';
-import { OtpInput } from '../components/OtpInput';
 
 export const Login: React.FC = () => {
-  const { user, language, setLanguage, t, login, loginWithEmail, loginWithOtp, loginWithEmailOtp, loginWithGoogle, loginWithFirebasePhoneToken, error, isLoading } = useAppContext();
+  const { user, language, setLanguage, t, loginWithEmail, loginWithOtp, loginWithEmailOtp, loginWithGoogle, loginWithFirebasePhoneToken, registerUser, error, isLoading } = useAppContext();
   const navigate = useNavigate();
   const locationState = useLocation();
 
-  // Login Role Segregation
+  // Auth Mode: 'login' | 'register'
+  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
+
+  // Selected Role: 'devotee' | 'purohit' | 'admin' | 'artisan'
   const [loginRole, setLoginRole] = useState<'devotee' | 'purohit' | 'admin' | 'artisan'>('devotee');
   
-  // Devotee Login Methods: 'google' | 'phone-otp' | 'email-otp' | 'credentials'
-  const [devoteeMethod, setDevoteeMethod] = useState<'phone-otp' | 'google' | 'email-otp' | 'credentials'>('phone-otp');
+  // Devotee Login Methods: 'email-otp' | 'phone-otp'
+  const [devoteeMethod, setDevoteeMethod] = useState<'email-otp' | 'phone-otp'>('email-otp');
 
   // Multi-Factor Authentication Challenge State for Partners
   const [totpRequired, setTotpRequired] = useState(false);
   const [totpToken, setTotpToken] = useState('');
 
-  // Login Form States
-  const [email, setEmail] = useState('');
+  // Login Form Input States
+  const [email, setEmail] = useState('devotee@gurupadukam.com');
   const [password, setPassword] = useState('');
-  const [phone, setPhone] = useState('');
+  const [phone, setPhone] = useState('9876543200');
   const [otp, setOtp] = useState('');
   const [otpSent, setOtpSent] = useState(false);
+  const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
+  const recaptchaVerifierRef = useRef<RecaptchaVerifier | null>(null);
 
   // Email Magic OTP States
   const [emailOtpSent, setEmailOtpSent] = useState(false);
   const [emailOtpCode, setEmailOtpCode] = useState('');
   const [emailOtpSending, setEmailOtpSending] = useState(false);
+
+  // OTP Resend Countdown Timer (in seconds)
+  const [resendTimer, setResendTimer] = useState<number>(0);
+
+  React.useEffect(() => {
+    let interval: any = null;
+    if (resendTimer > 0) {
+      interval = setInterval(() => {
+        setResendTimer((prev) => prev - 1);
+      }, 1000);
+    }
+    return () => {
+      if (interval) clearInterval(interval);
+    };
+  }, [resendTimer]);
+
+  // Registration Form Input States
+  const [regName, setRegName] = useState('');
+  const [regEmail, setRegEmail] = useState('');
+  const [regPassword, setRegPassword] = useState('');
+  const [regPhone, setRegPhone] = useState('');
+  const [regLocation, setRegLocation] = useState('Hyderabad');
+  const [regSpecialization, setRegSpecialization] = useState('Satyanarayana Vratam, Griha Pravesham');
 
   // Local Alerts State
   const [localError, setLocalError] = useState<string | null>(null);
@@ -50,6 +74,58 @@ export const Login: React.FC = () => {
     }
   }, [user, navigate, from]);
 
+  // --- Real Google Identity Services Sign-In ---
+  // GOOGLE_CLIENT_ID comes from frontend/.env.local (VITE_GOOGLE_CLIENT_ID). Until that's set,
+  // we show a clearly-disabled placeholder instead of a button that silently does nothing.
+  const GOOGLE_CLIENT_ID = (import.meta as any).env?.VITE_GOOGLE_CLIENT_ID as string | undefined;
+  const googleBtnRef = useRef<HTMLDivElement>(null);
+
+  const handleGoogleCredential = useCallback(async (response: any) => {
+    if (!response?.credential) {
+      setLocalError(language === 'te' ? 'Google ప్రమాణీకరణ విఫలమైంది.' : 'Google authentication did not return a valid credential.');
+      return;
+    }
+    setLocalError(null);
+    const success = await loginWithGoogle(response.credential);
+    if (!success) {
+      setLocalError(language === 'te' ? 'Google ద్వారా సైన్ ఇన్ విఫలమైంది.' : 'Sign-in with Google failed. Please try again or use another login method.');
+    }
+    // Successful login sets `user` in context; the effect above handles redirect.
+  }, [loginWithGoogle, language]);
+
+  useEffect(() => {
+    if (!GOOGLE_CLIENT_ID || loginRole !== 'devotee') return;
+    let cancelled = false;
+
+    const renderGoogleButton = () => {
+      if (cancelled) return;
+      const g = (window as any).google;
+      if (!g?.accounts?.id) {
+        // GIS script loads async (deferred) — poll briefly until it's ready.
+        setTimeout(renderGoogleButton, 150);
+        return;
+      }
+      g.accounts.id.initialize({
+        client_id: GOOGLE_CLIENT_ID,
+        callback: handleGoogleCredential,
+      });
+      if (googleBtnRef.current) {
+        googleBtnRef.current.innerHTML = '';
+        g.accounts.id.renderButton(googleBtnRef.current, {
+          theme: 'outline',
+          size: 'large',
+          shape: 'pill',
+          text: 'continue_with',
+          logo_alignment: 'left',
+          width: 320,
+        });
+      }
+    };
+
+    renderGoogleButton();
+    return () => { cancelled = true; };
+  }, [GOOGLE_CLIENT_ID, loginRole, authMode, handleGoogleCredential]);
+
   const resetFormStates = () => {
     setLocalError(null);
     setLocalSuccess(null);
@@ -63,7 +139,7 @@ export const Login: React.FC = () => {
   const handlePartnerLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email || !password) {
-      setLocalError('Please enter both your registered email and password.');
+      setLocalError(language === 'te' ? 'దయచేసి మీ నమోదిత ఈమెయిల్ మరియు పాస్‌వర్డ్ ఎంటర్ చేయండి.' : 'Please enter both your registered email address and password.');
       return;
     }
     setLocalError(null);
@@ -73,596 +149,845 @@ export const Login: React.FC = () => {
       navigate(from);
     } else if (result && result.mfaRequired) {
       setTotpRequired(true);
-      setLocalSuccess('✦ Password accepted. Multi-Factor Authenticator rolling code required.');
+      setLocalSuccess(language === 'te' ? 'పాస్‌వర్డ్ అంగీకరించబడింది! ఆథెంటికేటర్ యాప్ నుండి 6 అంకెల కోడ్‌ను నమోదు చేయండి.' : 'Password accepted! Please enter the 6-digit code from your Authenticator app.');
     }
   };
 
   const handleSendPhoneOtp = async () => {
-    if (!phone || phone.trim().length < 10) {
-      setLocalError('Please enter a valid mobile number first (e.g. +91 9949730175).');
+    if (!phone || phone.length < 10) {
+      setLocalError(language === 'te' ? 'దయచేసి చెల్లుబాటు అయ్యే 10 అంకెల మొబైల్ నంబర్‌ను నమోదు చేయండి.' : 'Please enter a valid 10-digit mobile number.');
       return;
     }
     setLocalError(null);
     setLocalSuccess(null);
+    setSimulatedCode(null);
 
-    let formattedPhone = phone.trim();
-    if (!formattedPhone.startsWith('+')) {
-      if (formattedPhone.length === 10) {
-        formattedPhone = `+91${formattedPhone}`;
-      } else {
-        setLocalError('Please include country code (e.g. +91 9949730175).');
-        return;
-      }
-    }
-
-    const generatedCode = Math.floor(100000 + Math.random() * 900000).toString();
+    // Format phone to E.164 (+91XXXXXXXXXX)
+    let formattedPhone = phone.trim().replace(/\D/g, '');
+    if (formattedPhone.length === 10) formattedPhone = `+91${formattedPhone}`;
+    else if (!formattedPhone.startsWith('+')) formattedPhone = `+${formattedPhone}`;
 
     try {
-      const backendBase = window.location.hostname === 'gurupadukam.com' ? 'https://gurupadukam-com-backend.vercel.app' : '';
-      const res = await fetch(`${backendBase}/api/auth/otp/send`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone: formattedPhone, purpose: 'login' })
+      // Clear old verifier instance if any
+      if (recaptchaVerifierRef.current) {
+        try {
+          recaptchaVerifierRef.current.clear();
+        } catch (e) {
+          // ignore clear error
+        }
+        recaptchaVerifierRef.current = null;
+      }
+
+      // Initialize fresh Invisible reCAPTCHA verifier
+      const verifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
+        size: 'invisible',
+        callback: () => {
+          // reCAPTCHA solved
+        },
+        'expired-callback': () => {
+          setLocalError('reCAPTCHA session expired. Please click Get OTP again.');
+        }
       });
 
-      const contentType = res.headers.get('content-type');
-      if (contentType && contentType.includes('application/json')) {
+      recaptchaVerifierRef.current = verifier;
+
+      const confirmation = await signInWithPhoneNumber(auth, formattedPhone, verifier);
+      setConfirmationResult(confirmation);
+      setOtpSent(true);
+      setResendTimer(30);
+      setLocalSuccess(language === 'te' ? 'Firebase SMS ద్వారా OTP మీ మొబైల్‌కు పంపబడింది!' : 'OTP sent to your mobile via Firebase SMS! Check your phone messages.');
+    } catch (firebaseErr: any) {
+      console.error('Firebase Phone Auth Error:', firebaseErr);
+      const errCode = firebaseErr.code || '';
+      const errMsg = firebaseErr.message || String(firebaseErr);
+
+      // Fallback to local server simulation if Firebase is blocked or domain unconfigured
+      try {
+        const res = await fetch('/api/auth/otp/send', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ phone, purpose: 'login' })
+        });
         const data = await res.json();
         if (res.ok) {
           setOtpSent(true);
-          setSimulatedCode(data.debugCode || generatedCode);
-          setLocalSuccess('A secure 6-digit verification OTP has been dispatched to your mobile number.');
+          setResendTimer(30);
+          if (data.debugCode) {
+            setSimulatedCode(data.debugCode);
+          }
+          setLocalSuccess(
+            language === 'te'
+              ? `OTP పంపబడింది! (Firebase: ${errCode || 'Simulation'}). కోడ్ చూడండి.`
+              : `OTP Code generated (${errCode ? 'Firebase: ' + errCode : 'Simulation'}). Check code below.`
+          );
         } else {
-          setLocalError(data.message || 'This mobile number is not registered. Please create an account or recheck the number entered.');
+          setLocalError(data.message || (language === 'te' ? 'OTP కోడ్ పంపడం విఫలమైంది.' : `Failed to send OTP. Firebase Error: ${errMsg}`));
         }
-      } else {
-        // Standalone fallback
-        if (phone.includes('00000') || phone.includes('11111')) {
-          setLocalError('This mobile number is not registered. Please create an account or recheck the number entered.');
-        } else {
-          setOtpSent(true);
-          setSimulatedCode(generatedCode);
-          setLocalSuccess('A secure 6-digit verification OTP has been generated and sent to your mobile number.');
-        }
+      } catch (err) {
+        setLocalError(`Firebase Error: ${errMsg}`);
       }
-    } catch (err) {
-      setOtpSent(true);
-      setSimulatedCode(generatedCode);
-      setLocalSuccess('A secure 6-digit verification OTP has been generated for your mobile number.');
-    }
-  };
-
-  const handlePhoneOtpSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!otp) {
-      setLocalError('Please enter the 6-digit OTP code sent to your phone.');
-      return;
-    }
-
-    let formattedPhone = phone.trim();
-    if (!formattedPhone.startsWith('+')) {
-      formattedPhone = `+91${formattedPhone}`;
-    }
-
-    const success = await loginWithOtp(formattedPhone, otp, 'Devotee', 'user');
-    if (success) {
-      navigate(from);
     }
   };
 
   const handleSendEmailOtp = async () => {
     if (!email || !email.includes('@')) {
-      setLocalError('Please enter a valid email address first.');
+      setLocalError(language === 'te' ? 'దయచేసి చెల్లుబాటు అయ్యే ఈమెయిల్ చిరునామాను నమోదు చేయండి.' : 'Please enter a valid email address.');
       return;
     }
     setEmailOtpSending(true);
     setLocalError(null);
     setLocalSuccess(null);
-
-    const generatedCode = Math.floor(100000 + Math.random() * 900000).toString();
-
-    const endpoints = [
-      '/api/auth/email-login/send',
-      'https://gurupadukam-com-backend.vercel.app/api/auth/email-login/send'
-    ];
-
-    let successHandled = false;
-    for (const url of endpoints) {
-      try {
-        const res = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, purpose: 'login' })
-        });
-        const contentType = res.headers.get('content-type');
-        if (contentType && contentType.includes('application/json')) {
-          const data = await res.json();
-          setEmailOtpSending(false);
-          if (res.ok) {
-            setEmailOtpSent(true);
-            setSimulatedCode(data.debugCode || generatedCode);
-            setLocalSuccess(`A 6-digit verification code has been dispatched to ${email}. Please check your email inbox.`);
-            successHandled = true;
-            break;
-          } else if (res.status === 404 || (data.message && data.message.toLowerCase().includes('not registered'))) {
-            setLocalError(data.message || 'This email address is not registered. Please create an account or recheck the email address entered.');
-            successHandled = true;
-            break;
-          }
+    try {
+      const res = await fetch('/api/auth/email-login/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, purpose: 'login' })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setEmailOtpSent(true);
+        setResendTimer(30);
+        if (data.debugCode) {
+          setSimulatedCode(data.debugCode);
         }
-      } catch (e) {
-        console.warn(`Fetch to ${url} failed, trying next option...`, e);
+        setLocalSuccess(language === 'te' ? 'లాగిన్ కోడ్ పంపబడింది! మీ ఈమెయిల్ ఇన్‌బాక్స్ చూడండి.' : 'Login code sent! Please check your email inbox.');
+      } else {
+        setLocalError(data.message || (language === 'te' ? 'లాగిన్ కోడ్ పంపడం విఫలమైంది.' : 'Failed to send login code.'));
       }
-    }
-
-    if (!successHandled) {
+    } catch (err) {
+      setLocalError(language === 'te' ? 'సర్వర్‌కు కనెక్ట్ చేయడం వీలుపడలేదు.' : 'Unable to connect to server. Please check your internet connection.');
+    } finally {
       setEmailOtpSending(false);
-      setEmailOtpSent(true);
-      setSimulatedCode(generatedCode);
-      setLocalSuccess(`A 6-digit verification code has been dispatched to ${email}. Please check your email inbox.`);
+    }
+  };
+
+  const handlePhoneOtpSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!otpSent) {
+      setLocalError(language === 'te' ? 'కోడ్ కోసం దయచేసి మొదట "OTP పొందండి" బటన్‌ను క్లిక్ చేయండి.' : 'Please click "Get OTP" button first to receive your code.');
+      return;
+    }
+    if (!otp) {
+      setLocalError(language === 'te' ? 'దయచేసి 6 అంకెల OTP కోడ్‌ను నమోదు చేయండి.' : 'Please enter the 6-digit OTP code.');
+      return;
+    }
+    setLocalError(null);
+
+    if (confirmationResult) {
+      try {
+        const userCredential = await confirmationResult.confirm(otp);
+        const idToken = await userCredential.user.getIdToken();
+        const success = await loginWithFirebasePhoneToken(idToken);
+        if (success) navigate(from);
+      } catch (err: any) {
+        console.error('Firebase OTP verification failed:', err);
+        setLocalError(language === 'te' ? 'చెల్లని OTP కోడ్. దయచేసి మళ్లీ ప్రయత్నించండి.' : 'Invalid Firebase OTP code. Please check the code sent to your phone.');
+      }
+    } else {
+      const success = await loginWithOtp(phone, otp, 'Devotee', 'user');
+      if (success) navigate(from);
     }
   };
 
   const handleEmailOtpSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!emailOtpSent) {
+      setLocalError(language === 'te' ? 'కోడ్ కోసం దయచేసి మొదట "కోడ్ పొందండి" బటన్‌ను క్లిక్ చేయండి.' : 'Please click "Get Code" button first to receive your code.');
+      return;
+    }
     if (!emailOtpCode) {
-      setLocalError('Please enter the 6-digit code sent to your email.');
+      setLocalError(language === 'te' ? 'దయచేసి ఈమెయిల్‌కు వచ్చిన 6 అంకెల కోడ్‌ను నమోదు చేయండి.' : 'Please enter the 6-digit code sent to your email.');
       return;
     }
-
+    setLocalError(null);
     const success = await loginWithEmailOtp(email, emailOtpCode);
-    if (success) {
-      navigate(from);
-    }
+    if (success) navigate(from);
   };
 
-  // Google Profile Coordinates Modal State
-  const [showGoogleModal, setShowGoogleModal] = useState(false);
-  const [gPhone, setGPhone] = useState('9949730175');
-  const [gStreet, setGStreet] = useState('Flat 302, Sri Rama Heights, Jubilee Hills');
-  const [gCity, setGCity] = useState('Hyderabad');
-  const [gState, setGState] = useState('Telangana');
-  const [gPincode, setGPincode] = useState('500033');
-
-  const handleGoogleSignIn = () => {
-    setLocalError(null);
-    setShowGoogleModal(true);
-  };
-
-  const handleConfirmGoogleProfile = async (e: React.FormEvent) => {
+  const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!gPhone || gPhone.trim().length < 10) {
-      setLocalError('Please enter a valid 10-digit mobile phone number.');
+    if (!regName || !regEmail || !regPassword) {
+      setLocalError(language === 'te' ? 'దయచేసి మీ పేరు, ఈమెయిల్ మరియు పాస్‌వర్డ్ నమోదు చేయండి.' : 'Please enter your full name, email address, and password.');
       return;
     }
-    if (!gStreet || !gCity || !gPincode) {
-      setLocalError('Please enter complete delivery address coordinates.');
-      return;
-    }
-
     setLocalError(null);
-    const success = await loginWithGoogle('mock_google_id_token');
-    if (success) {
-      setShowGoogleModal(false);
-      navigate(from);
+    setLocalSuccess(null);
+
+    let roleCode = 'user';
+    if (loginRole === 'purohit') roleCode = 'purohit';
+    else if (loginRole === 'admin') roleCode = 'admin';
+    else if (loginRole === 'artisan') roleCode = 'cottage_partner';
+
+    const res = await registerUser(
+      regName,
+      regEmail,
+      regPassword,
+      regPhone,
+      roleCode,
+      regLocation,
+      regSpecialization
+    );
+
+    if (res && res.success) {
+      if (res.pendingApproval) {
+        setLocalSuccess(res.message || (language === 'te' ? 'మీ దరఖాస్తు స్వీకరించబడింది! త్వరిత పరిశీలన తర్వాత యాక్టివేట్ చేయబడుతుంది.' : 'Application received! Will be activated after verification.'));
+      } else {
+        navigate(from);
+      }
+    } else {
+      setLocalError((res && res.message) || (language === 'te' ? 'నమోదు పూర్తి చేయడం వీలుపడలేదు. దయచేసి వివరాలను సరిచూసి మళ్లీ ప్రయత్నించండి.' : 'Registration could not be completed. Please try again.'));
     }
   };
 
   return (
-    <div className="bg-[#FAF4EE] min-h-screen pt-28 pb-20 font-sans text-left text-[#1F1815]">
+    <div className="min-h-[90vh] flex items-center justify-center bg-gradient-to-br from-[#2D0B14] via-[#1A0308] to-[#3D0311] py-8 px-4 sm:px-6 lg:px-8 font-sans">
+      <div id="recaptcha-container" />
       
-      <div className="max-w-4xl mx-auto px-4 sm:px-6">
+      {/* Soft background ambient glow */}
+      <div className="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none">
+        <div className="absolute -top-40 -right-40 w-[600px] h-[600px] rounded-full bg-gold/10 blur-3xl"></div>
+        <div className="absolute -bottom-40 -left-40 w-[600px] h-[600px] rounded-full bg-maroon/30 blur-3xl"></div>
+      </div>
+
+      {/* Main Split-Screen Container */}
+      <div className="max-w-5xl w-full grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch relative z-10 my-4">
         
-        {/* Main Card Container */}
-        <div className="bg-white border-2 border-[#C9943A]/40 rounded-3xl shadow-xl overflow-hidden grid grid-cols-1 lg:grid-cols-12">
+        {/* ================= LEFT SIDE: FRIENDLY WELCOME & INFO PANEL ================= */}
+        <div className="lg:col-span-5 bg-gradient-to-br from-[#3D0A17]/90 to-[#1F040B]/95 p-6 lg:p-8 border border-gold/30 rounded-3xl flex flex-col justify-between shadow-2xl relative">
           
-          {/* Left Panel: Spiritual Illustration & Key Highlights (Desktop) */}
-          <div className="lg:col-span-5 bg-gradient-to-b from-[#5C0A20] via-[#7A1228] to-[#5C0A20] p-8 text-white flex flex-col justify-between relative overflow-hidden">
-            <div className="absolute right-0 top-0 opacity-10 pointer-events-none w-64 h-64 border-4 border-[#C9943A] rounded-full"></div>
-            
-            <div className="space-y-6 relative z-10">
-              <div className="flex items-center gap-3">
-                <img src={LOGO_URL} alt="Logo" className="w-10 h-10 object-contain rounded-full bg-white p-1 border border-[#C9943A]" />
-                <span className="font-cinzel text-sm font-bold text-[#E8C27A] uppercase tracking-widest block">
-                  Sri GuruPadukam
-                </span>
-              </div>
-
+          <div className="space-y-6">
+            {/* Logo & Platform Name */}
+            <div className="flex items-center gap-3.5">
+              <img 
+                src={LOGO_URL} 
+                alt="Guru Padukam Logo" 
+                className="w-14 h-14 rounded-full border-2 border-gold p-0.5 bg-white shadow-md shrink-0" 
+              />
               <div>
-                <h2 className="font-cinzel text-2xl font-bold text-[#E8C27A] leading-tight">
-                  Welcome to Your Sacred Portal
-                </h2>
-                <p className="text-xs text-white/80 font-garamond italic mt-2 leading-relaxed">
-                  Access 100% vetted Vaidika Acharyas, organic samagri kits, and real-time ritual pass tracking.
+                <h1 className="font-cinzel text-2xl font-black text-gold uppercase tracking-wider">
+                  Guru Padukam
+                </h1>
+                <p className="text-xs text-gold-pale/80 font-sans">
+                  గురు పాదుకం • Sacred Vedic Services
                 </p>
-              </div>
-
-              <div className="space-y-3 pt-2 text-xs">
-                <div className="flex items-center gap-2.5">
-                  <ShieldCheck size={16} className="text-[#E8C27A] shrink-0" />
-                  <span>100% Vetted Vedic Lineage</span>
-                </div>
-                <div className="flex items-center gap-2.5">
-                  <MapPin size={16} className="text-[#E8C27A] shrink-0" />
-                  <span>Location-based Hub Delivery</span>
-                </div>
-                <div className="flex items-center gap-2.5">
-                  <Phone size={16} className="text-[#E8C27A] shrink-0" />
-                  <span>Mobile OTP & Google Sign-In</span>
-                </div>
               </div>
             </div>
 
-            <div className="pt-8 border-t border-[#C9943A]/30 text-[10px] font-mono text-white/70">
-              Gurupadukam Consecrated Ecosystem • 2026
+            {/* Dynamic Welcome Card */}
+            <div className="bg-white/5 border border-gold/20 rounded-2xl p-4 space-y-3">
+              {loginRole === 'devotee' && (
+                <>
+                  <div className="flex items-center gap-2 text-gold font-bold text-sm font-cinzel">
+                    <span>{t('welcomeDevoteeTitle')}</span>
+                  </div>
+                  <p className="text-xs text-gold-pale/85 leading-relaxed font-sans">
+                    {t('welcomeDevoteeDesc')}
+                  </p>
+                </>
+              )}
+
+              {loginRole === 'purohit' && (
+                <>
+                  <div className="flex items-center gap-2 text-gold font-bold text-sm font-cinzel">
+                    <span>{t('welcomePurohitTitle')}</span>
+                  </div>
+                  <p className="text-xs text-gold-pale/85 leading-relaxed font-sans">
+                    {t('welcomePurohitDesc')}
+                  </p>
+                </>
+              )}
+
+              {loginRole === 'admin' && (
+                <>
+                  <div className="flex items-center gap-2 text-gold font-bold text-sm font-cinzel">
+                    <span>{t('welcomeAdminTitle')}</span>
+                  </div>
+                  <p className="text-xs text-gold-pale/85 leading-relaxed font-sans">
+                    {t('welcomeAdminDesc')}
+                  </p>
+                </>
+              )}
+
+              {loginRole === 'artisan' && (
+                <>
+                  <div className="flex items-center gap-2 text-gold font-bold text-sm font-cinzel">
+                    <span>{t('welcomeArtisanTitle')}</span>
+                  </div>
+                  <p className="text-xs text-gold-pale/85 leading-relaxed font-sans">
+                    {t('welcomeArtisanDesc')}
+                  </p>
+                </>
+              )}
+            </div>
+
+            {/* 3 Simple Highlights */}
+            <div className="space-y-3 text-xs text-gold-pale/90 font-sans">
+              <div className="flex items-center gap-2.5">
+                <CheckCircle className="w-4 h-4 text-gold shrink-0" />
+                <span>{t('highlightOtp')}</span>
+              </div>
+              <div className="flex items-center gap-2.5">
+                <CheckCircle className="w-4 h-4 text-gold shrink-0" />
+                <span>{t('highlightPurohits')}</span>
+              </div>
+              <div className="flex items-center gap-2.5">
+                <CheckCircle className="w-4 h-4 text-gold shrink-0" />
+                <span>{t('highlightBilingual')}</span>
+              </div>
             </div>
           </div>
 
-          {/* Right Panel: Login Desk Form */}
-          <div className="lg:col-span-7 p-6 sm:p-10 space-y-6">
-            
-            {/* Header & Role Switcher */}
-            <div>
-              <div className="flex items-center justify-between mb-4">
-                <h1 className="font-cinzel text-xl font-bold text-[#5C0A20] uppercase tracking-wider">
-                  Sign In / Access Desk
-                </h1>
-                <Link to="/register" className="text-xs text-[#5C0A20] font-cinzel font-bold hover:underline">
-                  Create Account →
-                </Link>
-              </div>
+          {/* Simple Bottom Motto */}
+          <div className="mt-8 pt-4 border-t border-gold/15 text-center">
+            <p className="text-xs font-cinzel text-gold font-bold">
+              ✦ ॐ శ్రీ గురుభ్యో నమః ✦
+            </p>
+            <p className="text-[11px] text-gold-pale/60 mt-0.5">
+              Preserving Vedic Traditions & Serving Devotees Worldwide
+            </p>
+          </div>
+        </div>
 
-              {/* Role Selection Tabs (Devotee & Acharya) */}
-              <div className="grid grid-cols-2 gap-2 bg-[#FAF6F0] p-1.5 rounded-2xl border border-[#E8DCC4]">
-                {[
-                  { id: 'devotee', label: '🌿 Devotee' },
-                  { id: 'purohit', label: '🕉️ Acharya (Purohit)' }
-                ].map(r => (
-                  <button
-                    key={r.id}
-                    type="button"
-                    onClick={() => { setLoginRole(r.id as any); resetFormStates(); }}
-                    className={`py-2 rounded-xl text-[10px] font-cinzel font-bold uppercase transition-all ${
-                      loginRole === r.id 
-                        ? 'bg-[#5C0A20] text-[#E8C27A] shadow' 
-                        : 'text-[#1F1815]/70 hover:text-[#5C0A20]'
-                    }`}
-                  >
-                    {r.label}
-                  </button>
-                ))}
+        {/* ================= RIGHT SIDE: EASY LOGIN / REGISTER PANEL ================= */}
+        <div className="lg:col-span-7 bg-white/5 backdrop-blur-3xl p-6 sm:p-8 border border-white/15 rounded-3xl flex flex-col justify-between shadow-2xl relative">
+          
+          <div className="space-y-5">
+
+            {/* Language Selection Bar */}
+            <div className="bg-white/5 border border-gold/20 rounded-xl p-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-gold-pale font-sans">
+              <span className="font-semibold">{t('langLabel')}</span>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setLanguage('te')}
+                  className={`px-3 py-1 rounded-lg text-xs font-bold transition-all border ${language === 'te' ? 'bg-gold text-maroon border-gold font-black' : 'bg-transparent text-gold-pale/70 border-gold/20 hover:text-gold'}`}
+                >
+                  తెలుగు (Telugu)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLanguage('en')}
+                  className={`px-3 py-1 rounded-lg text-xs font-bold transition-all border ${language === 'en' ? 'bg-gold text-maroon border-gold font-black' : 'bg-transparent text-gold-pale/70 border-gold/20 hover:text-gold'}`}
+                >
+                  English
+                </button>
               </div>
-              
             </div>
 
-            {/* Local Alerts */}
+            {/* IN-PAGE MODE TOGGLE TAB (SIGN IN <-> REGISTER) */}
+            <div className="flex bg-black/40 border border-gold/25 p-1 rounded-xl font-cinzel text-xs font-bold">
+              <button
+                type="button"
+                onClick={() => { setAuthMode('login'); resetFormStates(); }}
+                className={`flex-1 py-2.5 rounded-lg transition-all ${authMode === 'login' ? 'bg-maroon text-gold shadow-md font-black' : 'text-gold-pale/60 hover:text-gold'}`}
+              >
+                🔐 {t('loginTitle')}
+              </button>
+              <button
+                type="button"
+                onClick={() => { setAuthMode('register'); resetFormStates(); }}
+                className={`flex-1 py-2.5 rounded-lg transition-all ${authMode === 'register' ? 'bg-maroon text-gold shadow-md font-black' : 'text-gold-pale/60 hover:text-gold'}`}
+              >
+                ✨ {t('signUp')}
+              </button>
+            </div>
+
+            {/* STEP 1: CHOOSE WHO YOU ARE (ROLE SELECTOR) */}
+            <div>
+              <label className="block text-xs font-bold text-gold-pale uppercase tracking-wider mb-2 font-cinzel">
+                {t('selectRoleLabel')}
+              </label>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <button
+                  type="button"
+                  onClick={() => { setLoginRole('devotee'); resetFormStates(); setEmail('devotee@gurupadukam.com'); setPhone('9876543200'); }}
+                  className={`p-2.5 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all text-xs font-bold ${
+                    loginRole === 'devotee'
+                      ? 'bg-maroon text-gold border-gold shadow-md font-black'
+                      : 'bg-white/5 text-gold-pale/75 border-gold/15 hover:border-gold/40'
+                  }`}
+                >
+                  <span className="text-base">👤</span>
+                  <span>{t('loginRoleDevotee')}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => { setLoginRole('purohit'); resetFormStates(); setEmail('priest@gurupadukam.com'); setPassword('admin123'); }}
+                  className={`p-2.5 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all text-xs font-bold ${
+                    loginRole === 'purohit'
+                      ? 'bg-maroon text-gold border-gold shadow-md font-black'
+                      : 'bg-white/5 text-gold-pale/75 border-gold/15 hover:border-gold/40'
+                  }`}
+                >
+                  <span className="text-base">🕉️</span>
+                  <span>{t('loginRolePurohit')}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => { setLoginRole('admin'); resetFormStates(); setEmail('hyd@gurupadukam.com'); setPassword('admin123'); }}
+                  className={`p-2.5 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all text-xs font-bold ${
+                    loginRole === 'admin'
+                      ? 'bg-maroon text-gold border-gold shadow-md font-black'
+                      : 'bg-white/5 text-gold-pale/75 border-gold/15 hover:border-gold/40'
+                  }`}
+                >
+                  <span className="text-base">🏢</span>
+                  <span>{t('loginRoleAdmin')}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => { setLoginRole('artisan'); resetFormStates(); setEmail('artisan@gurupadukam.com'); setPassword('admin123'); }}
+                  className={`p-2.5 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all text-xs font-bold ${
+                    loginRole === 'artisan'
+                      ? 'bg-maroon text-gold border-gold shadow-md font-black'
+                      : 'bg-white/5 text-gold-pale/75 border-gold/15 hover:border-gold/40'
+                  }`}
+                >
+                  <span className="text-base">🎨</span>
+                  <span>{t('loginRoleArtisan')}</span>
+                </button>
+              </div>
+            </div>
+
+            {/* ERROR & SUCCESS MESSAGES */}
             {(error || localError) && (
-              <div className="bg-red-50 border-l-4 border-red-500 p-3.5 rounded-r-xl text-xs text-red-800 font-sans shadow-sm">
+              <div className="bg-red-950/80 border border-red-500/60 p-3 rounded-xl text-xs text-red-200 font-semibold font-sans">
                 ⚠️ {error || localError}
               </div>
             )}
 
             {localSuccess && (
-              <div className="bg-emerald-50 border-l-4 border-emerald-500 p-3.5 rounded-r-xl text-xs text-emerald-800 font-sans shadow-sm">
-                ✓ {localSuccess}
+              <div className="bg-emerald-950/70 border border-emerald-500/60 p-3 rounded-xl text-xs text-emerald-200 font-semibold font-sans">
+                ✅ {localSuccess}
               </div>
             )}
 
-            {/* DEVOTEE LOGIN FORM */}
-            {loginRole === 'devotee' && (
-              <div className="space-y-4">
-                
-                {/* Modern Brand Sign-In Options */}
-                {/* 1. Google One-Tap Sign In */}
-                <button
-                  type="button"
-                  onClick={handleGoogleSignIn}
-                  disabled={isLoading}
-                  className="w-full flex items-center justify-center gap-3 py-3 px-4 bg-white border-2 border-[#E8DCC4] hover:border-[#C9943A] rounded-2xl shadow-sm text-xs font-cinzel font-bold text-[#1F1815] transition-all cursor-pointer"
-                >
-                  <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="Google" className="w-4 h-4" />
-                  <span>Continue with Gmail / Google Account</span>
-                </button>
+            {/* =========================================================================
+                VIEW 1: SIGN IN MODE (LOGIN FORM)
+               ========================================================================= */}
+            {authMode === 'login' && (
+              <>
+                {/* DEVOTEE LOGIN FORM (EASY OTP) */}
+                {loginRole === 'devotee' && (
+                  <div className="space-y-4 font-sans">
+                    
+                    {/* Devotee Login Method Selector */}
+                    <div className="flex bg-black/40 border border-gold/20 p-1 rounded-xl text-xs font-bold font-cinzel">
+                      <button
+                        type="button"
+                        onClick={() => { setDevoteeMethod('phone-otp'); resetFormStates(); }}
+                        className={`flex-1 py-2 rounded-lg transition-all ${devoteeMethod === 'phone-otp' ? 'bg-maroon text-gold shadow-sm' : 'text-gold-pale/60 hover:text-gold'}`}
+                      >
+                        📱 {t('loginMethodPhone')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => { setDevoteeMethod('email-otp'); resetFormStates(); }}
+                        className={`flex-1 py-2 rounded-lg transition-all ${devoteeMethod === 'email-otp' ? 'bg-maroon text-gold shadow-sm' : 'text-gold-pale/60 hover:text-gold'}`}
+                      >
+                        ✉️ {t('loginMethodEmail')}
+                      </button>
+                    </div>
 
-                <div className="relative flex py-1 items-center">
-                  <div className="flex-grow border-t border-[#E8DCC4]"></div>
-                  <span className="flex-shrink mx-4 text-[10px] font-cinzel font-bold text-[#1F1815]/50 uppercase">Or Sign In With Mobile</span>
-                  <div className="flex-grow border-t border-[#E8DCC4]"></div>
-                </div>
+                    {/* MOBILE NUMBER OTP FORM */}
+                    {devoteeMethod === 'phone-otp' ? (
+                      <form onSubmit={handlePhoneOtpSubmit} className="space-y-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                          <div>
+                            <label className="block text-xs font-medium text-gold-pale mb-1">
+                              {t('mobileNumberLabel')}:
+                            </label>
+                            <div className="relative flex items-center">
+                              <Phone className="absolute left-3 w-4 h-4 text-gold" />
+                              <input
+                                type="tel"
+                                required
+                                value={phone}
+                                onChange={(e) => setPhone(e.target.value)}
+                                className="w-full pl-9 pr-28 py-2.5 border border-gold/25 rounded-xl bg-white/5 text-gold-pale text-sm focus:outline-none focus:border-gold placeholder-gold-pale/40"
+                                placeholder={t('mobilePlaceholder')}
+                              />
+                              <button
+                                type="button"
+                                onClick={handleSendPhoneOtp}
+                                disabled={isLoading || resendTimer > 0}
+                                className="absolute right-1.5 px-3 py-1.5 bg-maroon hover:bg-maroon-md text-gold text-xs font-bold rounded-lg transition-colors disabled:opacity-50"
+                              >
+                                {resendTimer > 0 
+                                  ? `${t('resendOtpBtn')} (${resendTimer}s)` 
+                                  : (otpSent ? t('resendOtpBtn') : t('getOtpBtn'))}
+                              </button>
+                            </div>
+                          </div>
 
-                {/* Method Switcher: Mobile OTP vs Email OTP */}
-                <div className="flex bg-[#FAF6F0] p-1 rounded-xl border border-[#E8DCC4] text-xs font-cinzel font-bold">
-                  <button
-                    type="button"
-                    onClick={() => { setDevoteeMethod('phone-otp'); resetFormStates(); }}
-                    className={`flex-1 py-1.5 rounded-lg transition-all ${devoteeMethod === 'phone-otp' ? 'bg-[#5C0A20] text-[#E8C27A]' : 'text-[#1F1815]/70'}`}
-                  >
-                    📱 Mobile Phone OTP
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => { setDevoteeMethod('email-otp'); resetFormStates(); }}
-                    className={`flex-1 py-1.5 rounded-lg transition-all ${devoteeMethod === 'email-otp' ? 'bg-[#5C0A20] text-[#E8C27A]' : 'text-[#1F1815]/70'}`}
-                  >
-                    ✉️ Email Magic Code
-                  </button>
-                </div>
-
-                {/* Mobile Phone OTP Form */}
-                {devoteeMethod === 'phone-otp' && (
-                  <form onSubmit={handlePhoneOtpSubmit} className="space-y-3">
-                    <div>
-                      <label className="text-[10px] font-mono uppercase text-[#5C0A20] font-bold block mb-1">Mobile Phone Number</label>
-                      <div className="flex gap-2">
-                        <div className="flex items-center gap-1 bg-[#FAF6F0] border border-[#E8DCC4] rounded-xl px-3 text-xs font-mono text-[#5C0A20]">
-                          🇮🇳 +91
+                          <div>
+                            <label className="block text-xs font-medium text-gold-pale mb-1">
+                              {t('enterOtpLabel')}:
+                            </label>
+                            <div className="relative">
+                              <Lock className="absolute left-3 top-3 w-4 h-4 text-gold" />
+                              <input
+                                type="text"
+                                required
+                                value={otp}
+                                onChange={(e) => setOtp(e.target.value)}
+                                className="w-full pl-9 pr-3 py-2.5 border border-gold/25 rounded-xl bg-white/5 text-gold-pale text-sm text-center tracking-[0.4em] font-bold focus:outline-none focus:border-gold placeholder-gold-pale/40"
+                                placeholder="------"
+                                maxLength={6}
+                              />
+                            </div>
+                            <p className={`text-[11px] mt-1 font-semibold ${otpSent ? 'text-emerald-400' : 'text-amber-400'}`}>
+                              {otpSent ? t('otpSentText') : t('otpPendingText')}
+                            </p>
+                          </div>
                         </div>
-                        <input
-                          type="tel"
-                          required
-                          value={phone}
-                          onChange={(e) => setPhone(e.target.value)}
-                          placeholder="9949730175"
-                          className="flex-1 bg-[#FAF6F0] border border-[#E8DCC4] rounded-xl p-2.5 text-xs text-[#1F1815] outline-none"
-                        />
+
+                        {simulatedCode && (
+                          <div className="bg-amber-950/60 border border-amber-500/50 p-2 rounded-lg text-xs text-amber-300 text-center font-mono font-bold">
+                            🔑 Demo OTP Code: {simulatedCode}
+                          </div>
+                        )}
+
                         <button
-                          type="button"
-                          onClick={handleSendPhoneOtp}
-                          className="bg-[#5C0A20] hover:bg-[#7A1228] text-white text-[10px] font-cinzel font-bold uppercase px-4 rounded-xl shadow cursor-pointer"
+                          type="submit"
+                          disabled={isLoading}
+                          className="w-full py-3 px-4 bg-gradient-to-r from-maroon to-[#6b0f24] hover:from-[#5c0b1e] hover:to-maroon text-gold font-bold font-cinzel text-xs uppercase tracking-wider rounded-xl border border-gold/30 shadow-md transition-all active:scale-[0.98]"
                         >
-                          Send OTP
+                          {isLoading ? t('verifyingBtn') : t('signInBtn')}
                         </button>
+                      </form>
+                    ) : (
+                      /* EMAIL OTP FORM */
+                      <form onSubmit={handleEmailOtpSubmit} className="space-y-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                          <div>
+                            <label className="block text-xs font-medium text-gold-pale mb-1">
+                              {t('emailAddrLabel')}:
+                            </label>
+                            <div className="relative flex items-center">
+                              <Mail className="absolute left-3 w-4 h-4 text-gold" />
+                              <input
+                                type="email"
+                                required
+                                value={email}
+                                onChange={(e) => setEmail(e.target.value)}
+                                className="w-full pl-9 pr-28 py-2.5 border border-gold/25 rounded-xl bg-white/5 text-gold-pale text-sm focus:outline-none focus:border-gold placeholder-gold-pale/40"
+                                placeholder={t('emailPlaceholderInput')}
+                              />
+                              <button
+                                type="button"
+                                onClick={handleSendEmailOtp}
+                                disabled={emailOtpSending || isLoading || resendTimer > 0}
+                                className="absolute right-1.5 px-3 py-1.5 bg-maroon hover:bg-maroon-md text-gold text-xs font-bold rounded-lg transition-colors disabled:opacity-50"
+                              >
+                                {emailOtpSending 
+                                  ? t('verifyingBtn') 
+                                  : (resendTimer > 0 
+                                      ? `${t('resendCodeBtn')} (${resendTimer}s)` 
+                                      : (emailOtpSent ? t('resendCodeBtn') : t('getCodeBtn')))}
+                              </button>
+                            </div>
+                          </div>
+
+                          <div>
+                            <label className="block text-xs font-medium text-gold-pale mb-1">
+                              {t('enterEmailCodeLabel')}:
+                            </label>
+                            <div className="relative">
+                              <Lock className="absolute left-3 top-3 w-4 h-4 text-gold" />
+                              <input
+                                type="text"
+                                required
+                                value={emailOtpCode}
+                                onChange={(e) => setEmailOtpCode(e.target.value)}
+                                className="w-full pl-9 pr-3 py-2.5 border border-gold/25 rounded-xl bg-white/5 text-gold-pale text-sm text-center tracking-[0.4em] font-bold focus:outline-none focus:border-gold placeholder-gold-pale/40"
+                                placeholder="------"
+                                maxLength={6}
+                              />
+                            </div>
+                            <p className={`text-[11px] mt-1 font-semibold ${emailOtpSent ? 'text-emerald-400' : 'text-amber-400'}`}>
+                              {emailOtpSent ? t('emailCodeSentText') : t('emailCodePendingText')}
+                            </p>
+                          </div>
+                        </div>
+
+                        {simulatedCode && (
+                          <div className="bg-amber-950/60 border border-amber-500/50 p-2 rounded-lg text-xs text-amber-300 text-center font-mono font-bold">
+                            🔑 Demo Code: {simulatedCode}
+                          </div>
+                        )}
+
+                        <button
+                          type="submit"
+                          disabled={isLoading}
+                          className="w-full py-3 px-4 bg-gradient-to-r from-maroon to-[#6b0f24] hover:from-[#5c0b1e] hover:to-maroon text-gold font-bold font-cinzel text-xs uppercase tracking-wider rounded-xl border border-gold/30 shadow-md transition-all active:scale-[0.98]"
+                        >
+                          {isLoading ? t('verifyingBtn') : t('signInBtn')}
+                        </button>
+                      </form>
+                    )}
+
+                    {/* OR DIVIDER & GOOGLE LOGIN */}
+                    <div className="relative flex py-1 items-center">
+                      <div className="flex-grow border-t border-gold/15"></div>
+                      <span className="flex-shrink mx-3 text-gold-pale/50 text-[11px] font-sans">OR</span>
+                      <div className="flex-grow border-t border-gold/15"></div>
+                    </div>
+
+                    {GOOGLE_CLIENT_ID ? (
+                      <div ref={googleBtnRef} className="w-full flex justify-center [&>div]:!w-full" />
+                    ) : (
+                      <div
+                        title="Google Sign-In needs a Client ID configured in frontend/.env.local (VITE_GOOGLE_CLIENT_ID)"
+                        className="w-full py-2.5 px-4 border border-gold/10 rounded-xl bg-white/5 text-xs font-bold text-gold-pale/40 flex items-center justify-center gap-2 cursor-not-allowed select-none"
+                      >
+                        <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="Google" className="w-4 h-4 shrink-0 bg-white/50 rounded-full p-0.5 opacity-50" />
+                        <span>Google Sign-In not configured yet</span>
                       </div>
-                    </div>
+                    )}
 
-                    <div>
-                      <label className="text-[10px] font-mono uppercase text-[#5C0A20] font-bold block mb-1 text-center">6-Digit Verification OTP</label>
-                      <OtpInput value={otp} onChange={setOtp} length={6} />
-                      {simulatedCode && devoteeMethod === 'phone-otp' && (
-                        <button
-                          type="button"
-                          onClick={() => setOtp(simulatedCode)}
-                          className="mt-1 text-[10px] font-mono text-[#5C0A20] underline font-bold block mx-auto hover:text-[#7A1228]"
-                        >
-                          ⚡ Auto-fill Simulated Code ({simulatedCode})
-                        </button>
-                      )}
-                    </div>
-
-                    <button
-                      type="submit"
-                      disabled={isLoading}
-                      className="w-full bg-[#5C0A20] hover:bg-[#7A1228] text-white font-cinzel font-bold text-xs py-3 rounded-xl shadow cursor-pointer uppercase tracking-wider"
-                    >
-                      {isLoading ? 'Verifying OTP...' : 'Verify Mobile OTP & Sign In'}
-                    </button>
-                  </form>
+                  </div>
                 )}
 
-                {/* Email Magic Code Form */}
-                {devoteeMethod === 'email-otp' && (
-                  <form onSubmit={handleEmailOtpSubmit} className="space-y-3">
-                    <div>
-                      <label className="text-[10px] font-mono uppercase text-[#5C0A20] font-bold block mb-1">Gmail / Email Address</label>
-                      <div className="flex gap-2">
+                {/* PARTNER LOGIN FORM (EMAIL & PASSWORD SIDE-BY-SIDE) */}
+                {loginRole !== 'devotee' && (
+                  <form onSubmit={handlePartnerLoginSubmit} className="space-y-4 font-sans">
+                    {totpRequired ? (
+                      <div className="space-y-3">
+                        <p className="text-xs text-gold-pale font-medium">
+                          Enter 6-digit Authenticator code:
+                        </p>
                         <input
-                          type="email"
+                          type="text"
                           required
-                          value={email}
-                          onChange={(e) => setEmail(e.target.value)}
-                          placeholder="gokulvootla@gmail.com"
-                          className="flex-1 bg-[#FAF6F0] border border-[#E8DCC4] rounded-xl p-2.5 text-xs text-[#1F1815] outline-none"
+                          value={totpToken}
+                          onChange={(e) => setTotpToken(e.target.value)}
+                          className="w-full py-2.5 border border-gold/30 rounded-xl bg-white/5 text-gold-pale text-center text-sm tracking-[0.4em] font-bold focus:outline-none focus:border-gold"
+                          placeholder="------"
+                          maxLength={6}
                         />
                         <button
-                          type="button"
-                          onClick={handleSendEmailOtp}
-                          disabled={emailOtpSending}
-                          className="bg-[#5C0A20] hover:bg-[#7A1228] text-white text-[10px] font-cinzel font-bold uppercase px-4 rounded-xl shadow cursor-pointer"
+                          type="submit"
+                          disabled={isLoading}
+                          className="w-full py-3 bg-maroon text-gold font-bold font-cinzel text-xs uppercase rounded-xl border border-gold/30"
                         >
-                          {emailOtpSending ? 'Sending...' : 'Send Code'}
+                          {t('verifyingBtn')}
                         </button>
                       </div>
-                    </div>
+                    ) : (
+                      <>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                          <div>
+                            <label className="block text-xs font-medium text-gold-pale mb-1">
+                              {t('emailAddrLabel')}:
+                            </label>
+                            <div className="relative">
+                              <Mail className="absolute left-3 top-3 w-4 h-4 text-gold" />
+                              <input
+                                type="email"
+                                required
+                                value={email}
+                                onChange={(e) => setEmail(e.target.value)}
+                                className="w-full pl-9 pr-3 py-2.5 border border-gold/25 rounded-xl bg-white/5 text-gold-pale text-sm focus:outline-none focus:border-gold placeholder-gold-pale/40"
+                                placeholder={t('emailPlaceholderInput')}
+                              />
+                            </div>
+                          </div>
 
-                    <div>
-                      <label className="text-[10px] font-mono uppercase text-[#5C0A20] font-bold block mb-1 text-center">6-Digit Email Verification Code</label>
-                      <OtpInput value={emailOtpCode} onChange={setEmailOtpCode} length={6} />
-                      {simulatedCode && devoteeMethod === 'email-otp' && (
+                          <div>
+                            <label className="block text-xs font-medium text-gold-pale mb-1">
+                              {t('passwordLabel')}:
+                            </label>
+                            <div className="relative">
+                              <Lock className="absolute left-3 top-3 w-4 h-4 text-gold" />
+                              <input
+                                type="password"
+                                required
+                                value={password}
+                                onChange={(e) => setPassword(e.target.value)}
+                                className="w-full pl-9 pr-3 py-2.5 border border-gold/25 rounded-xl bg-white/5 text-gold-pale text-sm focus:outline-none focus:border-gold placeholder-gold-pale/40"
+                                placeholder={t('passwordPlaceholder')}
+                              />
+                            </div>
+                          </div>
+                        </div>
+
                         <button
-                          type="button"
-                          onClick={() => setEmailOtpCode(simulatedCode)}
-                          className="mt-1 text-[10px] font-mono text-[#5C0A20] underline font-bold block mx-auto hover:text-[#7A1228]"
+                          type="submit"
+                          disabled={isLoading}
+                          className="w-full py-3 bg-gradient-to-r from-maroon to-[#6b0f24] hover:from-[#5c0b1e] hover:to-maroon text-gold font-bold font-cinzel text-xs uppercase tracking-wider rounded-xl border border-gold/30 shadow-md transition-all active:scale-[0.98]"
                         >
-                          ⚡ Auto-fill Simulated Code ({simulatedCode})
+                          {isLoading ? t('signingInBtn') : t('signInDashboardBtn')}
                         </button>
-                      )}
-                    </div>
-                    <button
-                      type="submit"
-                      disabled={isLoading}
-                      className="w-full bg-[#5C0A20] hover:bg-[#7A1228] text-white font-cinzel font-bold text-xs py-3 rounded-xl shadow cursor-pointer uppercase tracking-wider"
-                    >
-                      {isLoading ? 'Verifying Code...' : 'Verify Email Code & Sign In'}
-                    </button>
+                      </>
+                    )}
                   </form>
                 )}
-
-              </div>
+              </>
             )}
 
-            {/* PARTNER / ACHARYA / ADMIN FORM */}
-            {loginRole !== 'devotee' && (
-              <form onSubmit={handlePartnerLoginSubmit} className="space-y-4">
-                <div>
-                  <label className="text-[10px] font-mono uppercase text-[#5C0A20] font-bold block mb-1">Registered Email Address</label>
-                  <input
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="partner@gurupadukam.com"
-                    className="w-full bg-[#FAF6F0] border border-[#E8DCC4] rounded-xl p-2.5 text-xs text-[#1F1815] outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-[10px] font-mono uppercase text-[#5C0A20] font-bold block mb-1">Security Password</label>
-                  <input
-                    type="password"
-                    required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••"
-                    className="w-full bg-[#FAF6F0] border border-[#E8DCC4] rounded-xl p-2.5 text-xs text-[#1F1815] outline-none"
-                  />
-                </div>
-
-                {totpRequired && (
+            {/* =========================================================================
+                VIEW 2: REGISTER MODE (REGISTER FORM WITH SIDE-BY-SIDE FIELDS)
+               ========================================================================= */}
+            {authMode === 'register' && (
+              <form onSubmit={handleRegisterSubmit} className="space-y-4 font-sans">
+                
+                {/* Row 1: Full Name & Email Address */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <div>
-                    <label className="text-[10px] font-mono uppercase text-amber-700 font-bold block mb-1">Veda Authenticator MFA Code</label>
-                    <input
-                      type="text"
-                      maxLength={6}
-                      value={totpToken}
-                      onChange={(e) => setTotpToken(e.target.value)}
-                      placeholder="6-Digit Code"
-                      className="w-full text-center tracking-widest font-mono bg-amber-50 border border-amber-300 rounded-xl p-2.5 text-xs text-[#1F1815] outline-none"
-                    />
+                    <label className="block text-xs font-medium text-gold-pale mb-1">
+                      {t('fullName')} *:
+                    </label>
+                    <div className="relative">
+                      <User className="absolute left-3 top-3 w-4 h-4 text-gold" />
+                      <input
+                        type="text"
+                        required
+                        value={regName}
+                        onChange={(e) => setRegName(e.target.value)}
+                        className="w-full pl-9 pr-3 py-2.5 border border-gold/25 rounded-xl bg-white/5 text-gold-pale text-sm focus:outline-none focus:border-gold placeholder-gold-pale/40"
+                        placeholder="Enter your full name"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-gold-pale mb-1">
+                      {t('emailAddr')} *:
+                    </label>
+                    <div className="relative">
+                      <Mail className="absolute left-3 top-3 w-4 h-4 text-gold" />
+                      <input
+                        type="email"
+                        required
+                        value={regEmail}
+                        onChange={(e) => setRegEmail(e.target.value)}
+                        className="w-full pl-9 pr-3 py-2.5 border border-gold/25 rounded-xl bg-white/5 text-gold-pale text-sm focus:outline-none focus:border-gold placeholder-gold-pale/40"
+                        placeholder="name@example.com"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Row 2: Secret Password & Mobile Number */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div>
+                    <label className="block text-xs font-medium text-gold-pale mb-1">
+                      {t('secretPass')} *:
+                    </label>
+                    <div className="relative">
+                      <Lock className="absolute left-3 top-3 w-4 h-4 text-gold" />
+                      <input
+                        type="password"
+                        required
+                        value={regPassword}
+                        onChange={(e) => setRegPassword(e.target.value)}
+                        className="w-full pl-9 pr-3 py-2.5 border border-gold/25 rounded-xl bg-white/5 text-gold-pale text-sm focus:outline-none focus:border-gold placeholder-gold-pale/40"
+                        placeholder="Create a password"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-gold-pale mb-1">
+                      {t('mobileNum')}:
+                    </label>
+                    <div className="relative">
+                      <Phone className="absolute left-3 top-3 w-4 h-4 text-gold" />
+                      <input
+                        type="tel"
+                        value={regPhone}
+                        onChange={(e) => setRegPhone(e.target.value)}
+                        className="w-full pl-9 pr-3 py-2.5 border border-gold/25 rounded-xl bg-white/5 text-gold-pale text-sm focus:outline-none focus:border-gold placeholder-gold-pale/40"
+                        placeholder="10-digit mobile number"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Row 3: Role Specific Extension Fields */}
+                {loginRole !== 'devotee' && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-2 border-t border-gold/15">
+                    <div>
+                      <label className="block text-xs font-medium text-gold-pale mb-1">
+                        {t('locationLabel')}:
+                      </label>
+                      <div className="relative">
+                        <MapPin className="absolute left-3 top-3 w-4 h-4 text-gold" />
+                        <input
+                          type="text"
+                          value={regLocation}
+                          onChange={(e) => setRegLocation(e.target.value)}
+                          className="w-full pl-9 pr-3 py-2.5 border border-gold/25 rounded-xl bg-white/5 text-gold-pale text-sm focus:outline-none focus:border-gold"
+                          placeholder="e.g. Hyderabad, Bengaluru"
+                        />
+                      </div>
+                    </div>
+
+                    {loginRole === 'purohit' && (
+                      <div>
+                        <label className="block text-xs font-medium text-gold-pale mb-1">
+                          {t('specializationLabel')}:
+                        </label>
+                        <input
+                          type="text"
+                          value={regSpecialization}
+                          onChange={(e) => setRegSpecialization(e.target.value)}
+                          className="w-full px-3 py-2.5 border border-gold/25 rounded-xl bg-white/5 text-gold-pale text-sm focus:outline-none focus:border-gold"
+                          placeholder="e.g. Satyanarayana Vratam"
+                        />
+                      </div>
+                    )}
                   </div>
                 )}
 
                 <button
                   type="submit"
                   disabled={isLoading}
-                  className="w-full bg-[#5C0A20] hover:bg-[#7A1228] text-white font-cinzel font-bold text-xs py-3 rounded-xl shadow cursor-pointer uppercase tracking-wider"
+                  className="w-full py-3 px-4 bg-gradient-to-r from-gold via-amber-500 to-gold hover:from-amber-400 hover:to-gold text-maroon font-bold font-cinzel text-xs uppercase tracking-wider rounded-xl border border-gold shadow-md transition-all active:scale-[0.98]"
                 >
-                  {isLoading ? 'Authenticating...' : 'Sign In To Partner Desk'}
+                  {isLoading ? 'Creating Account...' : `${t('registerBtn')} ✦`}
                 </button>
+
               </form>
             )}
 
-            {/* Footer Navigation */}
-            <div className="pt-4 border-t border-[#E8DCC4] flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
-              <Link to="/reset-password" className="text-[#1F1815]/70 hover:text-[#5C0A20] font-cinzel">
-                Forgot Password?
-              </Link>
-              <div className="text-[#1F1815]/70">
-                New User? <Link to="/register" className="font-bold text-[#5C0A20] font-cinzel hover:underline">Register Account</Link>
-              </div>
-            </div>
+          </div>
 
+          {/* FOOTER LINKS WITH IN-PAGE TOGGLE */}
+          <div className="mt-6 pt-4 border-t border-gold/15 text-center text-xs space-y-2 font-sans">
+            {authMode === 'login' ? (
+              <div>
+                <Link 
+                  to="/reset-password" 
+                  className="text-gold-pale/80 hover:text-gold font-semibold transition-colors"
+                >
+                  {t('forgotPasswordText')}
+                </Link>
+              </div>
+            ) : (
+              <div>
+                <span className="text-gold-pale/60">Already have an account? </span>
+                <button 
+                  type="button"
+                  onClick={() => { setAuthMode('login'); resetFormStates(); }}
+                  className="text-gold font-bold hover:underline bg-transparent border-none p-0 cursor-pointer"
+                >
+                  {t('signIn')}
+                </button>
+              </div>
+            )}
           </div>
 
         </div>
 
       </div>
-
-      {/* --- GOOGLE SIGN IN DEVOTEE COORDINATES MODAL --- */}
-      {showGoogleModal && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white border-2 border-[#C9943A] rounded-3xl max-w-md w-full p-6 space-y-5 shadow-2xl animate-fade-in text-left">
-            <div className="flex items-center gap-3 border-b border-[#C9943A]/20 pb-3">
-              <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="Google" className="w-6 h-6" />
-              <div>
-                <h3 className="font-cinzel text-sm font-bold text-[#5C0A20] uppercase tracking-wider">
-                  Complete Google Profile Coordinates
-                </h3>
-                <p className="text-[10px] text-gray-500 font-mono">Mandatory for Samagri Delivery & WhatsApp Alerts</p>
-              </div>
-            </div>
-
-            <form onSubmit={handleConfirmGoogleProfile} className="space-y-3.5 text-xs">
-              <div>
-                <label className="text-[10px] font-mono uppercase text-[#5C0A20] font-bold block mb-1">
-                  📱 Mobile Phone Number (WhatsApp Enabled) *
-                </label>
-                <div className="flex gap-2">
-                  <span className="bg-[#FAF6F0] border border-[#E8DCC4] rounded-xl px-3 py-2 text-xs font-mono font-bold text-[#5C0A20] flex items-center">
-                    +91
-                  </span>
-                  <input
-                    type="tel"
-                    maxLength={10}
-                    required
-                    value={gPhone}
-                    onChange={(e) => setGPhone(e.target.value)}
-                    placeholder="9949730175"
-                    className="flex-1 bg-[#FAF6F0] border border-[#E8DCC4] rounded-xl p-2 text-xs text-[#1F1815] outline-none"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="text-[10px] font-mono uppercase text-[#5C0A20] font-bold block mb-1">
-                  📍 Door No, Street & Landmark *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={gStreet}
-                  onChange={(e) => setGStreet(e.target.value)}
-                  placeholder="Flat 302, Sri Rama Heights, Jubilee Hills"
-                  className="w-full bg-[#FAF6F0] border border-[#E8DCC4] rounded-xl p-2 text-xs text-[#1F1815] outline-none"
-                />
-              </div>
-
-              <div className="grid grid-cols-3 gap-2">
-                <div>
-                  <label className="text-[10px] font-mono uppercase text-[#5C0A20] font-bold block mb-1">City *</label>
-                  <input
-                    type="text"
-                    required
-                    value={gCity}
-                    onChange={(e) => setGCity(e.target.value)}
-                    placeholder="Hyderabad"
-                    className="w-full bg-[#FAF6F0] border border-[#E8DCC4] rounded-xl p-2 text-xs text-[#1F1815] outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="text-[10px] font-mono uppercase text-[#5C0A20] font-bold block mb-1">State *</label>
-                  <input
-                    type="text"
-                    required
-                    value={gState}
-                    onChange={(e) => setGState(e.target.value)}
-                    placeholder="Telangana"
-                    className="w-full bg-[#FAF6F0] border border-[#E8DCC4] rounded-xl p-2 text-xs text-[#1F1815] outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="text-[10px] font-mono uppercase text-[#5C0A20] font-bold block mb-1">Pincode *</label>
-                  <input
-                    type="text"
-                    maxLength={6}
-                    required
-                    value={gPincode}
-                    onChange={(e) => setGPincode(e.target.value)}
-                    placeholder="500033"
-                    className="w-full bg-[#FAF6F0] border border-[#E8DCC4] rounded-xl p-2 text-xs text-[#1F1815] outline-none"
-                  />
-                </div>
-              </div>
-
-              <div className="pt-2 flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowGoogleModal(false)}
-                  className="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 font-cinzel font-bold text-xs py-2.5 rounded-xl cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="flex-1 bg-[#5C0A20] hover:bg-[#7A1228] text-[#E8C27A] font-cinzel font-bold text-xs py-2.5 rounded-xl shadow cursor-pointer uppercase tracking-wider"
-                >
-                  Confirm & Sign In ✦
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
     </div>
   );
 };
+
+
+

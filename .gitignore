@@ -17,3 +17,8 @@ backend/*.db-wal
 .env
 .env.local
 .env.*.local
+
+# Service Account Keys & Secrets
+*-firebase-adminsdk-*.json
+serviceAccountKey*.json
+

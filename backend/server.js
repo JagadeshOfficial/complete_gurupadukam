@@ -28,7 +28,7 @@ import fs from 'fs';
 // --- E-Commerce Imports ---
 import './database.js'; // Connection & Seeding
 import { dbQuery, dbRun, dbGet, dbInitPromise } from './database.js';
-import { authenticateToken, requireSuperAdmin, requireAdminOrSuper, requireRole, generateToken, JWT_SECRET } from './auth.js';
+import { authenticateToken, requireSuperAdmin, requireAdminOrSuper, requireHubOrAdmin, requireRole, generateToken, JWT_SECRET } from './auth.js';
 const requirePurohitRole = requireRole(['purohit', 'super_admin']);
 const requireAdminOrSuperOrPurohit = requireRole(['admin', 'super_admin', 'purohit']);
 import { createRazorpayOrder, verifyRazorpaySignature, getRazorpayKey } from './razorpay.js';
@@ -339,14 +339,23 @@ async function sendEmailNotification(to, subject, htmlContent, attachments = [])
   return false;
 }
 
-// High-Fidelity sendSMSNotification using Twilio REST API (fetch-based, zero external dependencies)
+// SMS provider dispatcher — Twilio (default) or MSG91 (India-friendly alternative), selected via SMS_PROVIDER env var.
 async function sendSMSNotification(to, bodyText) {
+  const provider = (process.env.SMS_PROVIDER || 'twilio').toLowerCase();
+  if (provider === 'msg91') {
+    return sendSMSViaMSG91(to, bodyText);
+  }
+  return sendSMSViaTwilio(to, bodyText);
+}
+
+// High-Fidelity SMS delivery using Twilio REST API (fetch-based, zero external dependencies)
+async function sendSMSViaTwilio(to, bodyText) {
   const accountSid = process.env.TWILIO_ACCOUNT_SID;
   const authToken = process.env.TWILIO_AUTH_TOKEN;
   const fromPhone = process.env.TWILIO_PHONE_NUMBER;
 
   if (!accountSid || !authToken || !fromPhone) {
-    console.log(`[SMS Service Mock] Dispatching SMS to ${to} | Body: ${bodyText}`);
+    console.log(`[SMS Service Mock - Twilio] Dispatching SMS to ${to} | Body: ${bodyText}`);
     return false;
   }
 
@@ -385,6 +394,52 @@ async function sendSMSNotification(to, bodyText) {
     }
   } catch (err) {
     console.error(`[SMS Service Connection Error]:`, err.message);
+    return false;
+  }
+}
+
+// SMS delivery via MSG91 (India-friendly alternative to Twilio — no separate DLT bypass, but generally
+// smoother onboarding and better India deliverability). Configure via MSG91_AUTH_KEY / MSG91_SENDER_ID.
+async function sendSMSViaMSG91(to, bodyText) {
+  const authKey = process.env.MSG91_AUTH_KEY;
+  const senderId = process.env.MSG91_SENDER_ID || 'GURUPD';
+  const route = process.env.MSG91_ROUTE || '4'; // Route 4 = Transactional
+
+  if (!authKey) {
+    console.log(`[SMS Service Mock - MSG91] Dispatching SMS to ${to} | Body: ${bodyText}`);
+    return false;
+  }
+
+  try {
+    let formattedTo = to.replace(/\D/g, '');
+    if (formattedTo.length === 10) {
+      formattedTo = `91${formattedTo}`;
+    }
+
+    const response = await fetch('https://api.msg91.com/api/v2/sendsms', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'authkey': authKey
+      },
+      body: JSON.stringify({
+        sender: senderId,
+        route,
+        country: '91',
+        sms: [{ message: bodyText, to: [formattedTo] }]
+      })
+    });
+
+    const data = await response.json().catch(() => ({}));
+    if (response.ok && data && data.type !== 'error') {
+      console.log(`[SMS Service] Real SMS sent successfully to ${to} via MSG91.`);
+      return true;
+    } else {
+      console.error(`[SMS Service Error] MSG91 failed:`, data);
+      return false;
+    }
+  } catch (err) {
+    console.error(`[SMS Service Connection Error - MSG91]:`, err.message);
     return false;
   }
 }
@@ -607,7 +662,7 @@ function verifyTOTP(secretBase32, token, timeStep = 30) {
   return false;
 }
 
-const PORT = process?.env?.API_BACKEND_PORT || 5000;
+const PORT = process?.env?.PORT || process?.env?.API_BACKEND_PORT || 5001;
 const API_BACKEND_HOST = process?.env?.API_BACKEND_HOST || "0.0.0.0";
 
 const GOOGLE_CLOUD_LOCATION = process?.env?.GOOGLE_CLOUD_LOCATION;
@@ -628,6 +683,30 @@ const apiLimiter = rateLimit({
 
 // Apply rate limiter to general api and proxy paths
 app.use('/api/', apiLimiter);
+
+// Stricter limiter for credential/OTP endpoints to slow down brute-force & OTP-spam abuse
+const authLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 20,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: 'Too many attempts', message: 'Too many authentication attempts. Please wait a few minutes and try again.' }
+});
+app.use([
+  '/api/auth/login',
+  '/api/auth/register',
+  '/api/auth/google',
+  '/api/auth/email-login/send',
+  '/api/auth/email-login/verify',
+  '/api/auth/otp/send',
+  '/api/auth/otp/verify',
+  '/api/auth/email-code/send',
+  '/api/auth/totp/verify',
+  '/api/auth/firebase-verify',
+  '/api/auth/forgot-password',
+  '/api/auth/reset-password-confirm',
+  '/api/auth/password-reset'
+], authLimiter);
 
 // --- Vertex AI Studio Proxy Config ---
 const API_CLIENT_MAP = [
@@ -1134,8 +1213,8 @@ app.post('/api/auth/login', async (req, res) => {
       delete loginAttempts[email];
     }
 
-    const token = generateToken({ id: user.id, name: user.name, email: user.email, role: user.role, location: user.location });
-    res.json({ token, user: { id: user.id, name: user.name, email: user.email, role: user.role, location: user.location, is_blocked: user.is_blocked } });
+    const token = generateToken({ id: user.id, name: user.name, email: user.email, role: user.role, location: user.location, hub_id: user.hub_id });
+    res.json({ token, user: { id: user.id, name: user.name, email: user.email, role: user.role, location: user.location, is_blocked: user.is_blocked, hub_id: user.hub_id } });
   } catch (err) {
     res.status(500).json({ error: 'Internal Error', message: err.message });
   }
@@ -1295,8 +1374,8 @@ app.post('/api/auth/email-login/verify', async (req, res) => {
       return res.status(403).json({ error: 'Forbidden', message: 'Your account has been suspended by the platform administrator.' });
     }
 
-    const token = generateToken({ id: user.id, name: user.name, email: user.email, role: user.role, location: user.location });
-    res.json({ token, user: { id: user.id, name: user.name, email: user.email, role: user.role, location: user.location, is_blocked: user.is_blocked } });
+    const token = generateToken({ id: user.id, name: user.name, email: user.email, role: user.role, location: user.location, hub_id: user.hub_id });
+    res.json({ token, user: { id: user.id, name: user.name, email: user.email, role: user.role, location: user.location, is_blocked: user.is_blocked, hub_id: user.hub_id } });
   } catch (err) {
     res.status(500).json({ error: 'Internal Error', message: err.message });
   }
@@ -1346,8 +1425,10 @@ app.post('/api/auth/otp/send', async (req, res) => {
   const smsSent = await sendSMSNotification(phone, messageText);
   await sendWhatsAppNotification(phone, messageText);
 
-  const isMock = !smsSent || (!process.env.TWILIO_ACCOUNT_SID || !process.env.TWILIO_AUTH_TOKEN || !process.env.TWILIO_PHONE_NUMBER);
-  res.json({ 
+  // Only leak the debug code when no real SMS provider actually delivered the message —
+  // provider-agnostic so this stays correct whether Twilio or MSG91 (or neither) is configured.
+  const isMock = !smsSent;
+  res.json({
     message: smsSent ? 'OTP code generated and sent successfully.' : 'OTP code generated (Simulation Mode).',
     debugCode: isMock ? code : undefined
   }); 
@@ -1493,8 +1574,8 @@ app.post('/api/auth/otp/verify', async (req, res) => {
       return res.status(404).json({ error: 'Not Found', message: 'No account registered with this mobile number. Please sign up first. ✦' });
     }
 
-    const token = generateToken({ id: user.id, name: user.name, email: user.email, role: user.role, location: user.location });
-    res.json({ token, user: { id: user.id, name: user.name, email: user.email, role: user.role, location: user.location, is_blocked: user.is_blocked } });
+    const token = generateToken({ id: user.id, name: user.name, email: user.email, role: user.role, location: user.location, hub_id: user.hub_id });
+    res.json({ token, user: { id: user.id, name: user.name, email: user.email, role: user.role, location: user.location, is_blocked: user.is_blocked, hub_id: user.hub_id } });
   } catch (err) {
     res.status(500).json({ error: 'Internal Error', message: err.message });
   }
@@ -1730,7 +1811,7 @@ app.post('/api/auth/password-reset', async (req, res) => {
 
 app.get('/api/auth/me', authenticateToken, async (req, res) => {
   try {
-    const user = await dbGet("SELECT id, name, email, phone, role, location, is_blocked FROM users WHERE id = ?", [req.user.id]);
+    const user = await dbGet("SELECT id, name, email, phone, role, location, is_blocked, hub_id, communication_preferences FROM users WHERE id = ?", [req.user.id]);
     if (!user) {
       return res.status(404).json({ error: 'Not Found', message: 'User profile not found.' });
     }
@@ -2141,6 +2222,53 @@ app.post('/api/products/:id/reviews', authenticateToken, async (req, res) => {
     );
 
     res.status(201).json({ message: 'Review posted successfully!', reviewId });
+  } catch (err) {
+    res.status(500).json({ error: 'Internal Error', message: err.message });
+  }
+});
+
+
+// --- 2.6 Wishlist APIs ---
+app.get('/api/wishlist', authenticateToken, async (req, res) => {
+  try {
+    const items = await dbQuery(
+      `SELECT w.id as wishlist_id, w.created_at, p.* FROM wishlist w
+       JOIN products p ON p.id = w.product_id
+       WHERE w.user_id = ? ORDER BY w.created_at DESC`,
+      [req.user.id]
+    );
+    res.json(items);
+  } catch (err) {
+    res.status(500).json({ error: 'Internal Error', message: err.message });
+  }
+});
+
+app.post('/api/wishlist', authenticateToken, async (req, res) => {
+  const { productId } = req.body;
+  if (!productId) {
+    return res.status(400).json({ error: 'Bad Request', message: 'productId is required.' });
+  }
+  try {
+    const product = await dbGet("SELECT id FROM products WHERE id = ?", [productId]);
+    if (!product) {
+      return res.status(404).json({ error: 'Not Found', message: 'Product not found.' });
+    }
+    const existing = await dbGet("SELECT id FROM wishlist WHERE user_id = ? AND product_id = ?", [req.user.id, productId]);
+    if (existing) {
+      return res.json({ message: 'Already in wishlist.', id: existing.id });
+    }
+    const id = 'wish-' + Math.random().toString(36).substr(2, 9);
+    await dbRun("INSERT INTO wishlist (id, user_id, product_id) VALUES (?, ?, ?)", [id, req.user.id, productId]);
+    res.status(201).json({ message: 'Added to wishlist.', id });
+  } catch (err) {
+    res.status(500).json({ error: 'Internal Error', message: err.message });
+  }
+});
+
+app.delete('/api/wishlist/:productId', authenticateToken, async (req, res) => {
+  try {
+    await dbRun("DELETE FROM wishlist WHERE user_id = ? AND product_id = ?", [req.user.id, req.params.productId]);
+    res.json({ message: 'Removed from wishlist.' });
   } catch (err) {
     res.status(500).json({ error: 'Internal Error', message: err.message });
   }
@@ -2718,6 +2846,59 @@ app.get('/api/orders/my', authenticateToken, async (req, res) => {
   }
 });
 
+// --- Unified Customer Dashboard (aggregates a devotee's activity across the whole platform) ---
+app.get('/api/customer/dashboard', authenticateToken, async (req, res) => {
+  try {
+    const userId = req.user.id;
+
+    const [
+      orderStats,
+      recentOrders,
+      priestBookings,
+      classRegs,
+      horoscopes,
+      quotes,
+      queries,
+      wishlistCount,
+      parinayamProfile
+    ] = await Promise.all([
+      dbQuery("SELECT status, COUNT(*) as count, COALESCE(SUM(total),0) as total FROM orders WHERE user_id = ? GROUP BY status", [userId]),
+      dbQuery("SELECT id, total, status, payment_status, date FROM orders WHERE user_id = ? ORDER BY date DESC LIMIT 5", [userId]),
+      dbQuery(
+        `SELECT pb.id, pb.pooja_type, pb.booking_date, pb.time_slot, pb.status, pb.ritual_mode, p.name as purohit_name, p.image as purohit_image
+         FROM purohit_bookings pb LEFT JOIN purohits p ON p.id = pb.purohit_id
+         WHERE pb.user_id = ? ORDER BY pb.booking_date DESC LIMIT 5`,
+        [userId]
+      ),
+      dbQuery(
+        `SELECT cr.id, cr.date, c.title, c.instructor_name, c.time
+         FROM class_registrations cr LEFT JOIN classes c ON c.id = cr.class_id
+         WHERE cr.user_id = ? ORDER BY cr.date DESC LIMIT 5`,
+        [userId]
+      ),
+      dbQuery("SELECT id, name, slot_date, slot_time, status FROM horoscopes WHERE user_id = ? ORDER BY slot_date DESC LIMIT 5", [userId]),
+      dbQuery("SELECT id, puja_type, preferred_date, quote_amount, status FROM puja_quotes WHERE user_id = ? ORDER BY created_at DESC LIMIT 5", [userId]),
+      dbQuery("SELECT id, question, category, date FROM queries WHERE user_name = ? AND (is_deleted IS NULL OR is_deleted = 0) ORDER BY date DESC LIMIT 5", [req.user.name]),
+      dbGet("SELECT COUNT(*) as count FROM wishlist WHERE user_id = ?", [userId]),
+      dbGet("SELECT id, is_active, is_closed FROM parinayam_profiles WHERE user_id = ? LIMIT 1", [userId])
+    ]);
+
+    res.json({
+      orderStats,
+      recentOrders,
+      priestBookings,
+      classRegistrations: classRegs,
+      horoscopeBookings: horoscopes,
+      pujaQuotes: quotes,
+      recentQueries: queries,
+      wishlistCount: wishlistCount ? wishlistCount.count : 0,
+      parinayamProfile: parinayamProfile || null
+    });
+  } catch (err) {
+    res.status(500).json({ error: 'Internal Error', message: err.message });
+  }
+});
+
 app.get('/api/orders', authenticateToken, requireAdminOrSuper, async (req, res) => {
   try {
     const orders = await dbQuery("SELECT * FROM orders ORDER BY date DESC");
@@ -2752,6 +2933,25 @@ app.get('/api/orders', authenticateToken, requireAdminOrSuper, async (req, res) 
     }
 
     res.json(mappedOrders);
+  } catch (err) {
+    res.status(500).json({ error: 'Internal Error', message: err.message });
+  }
+});
+
+// CSV export of all orders for admin bookkeeping / offline reporting
+app.get('/api/admin/orders/export', authenticateToken, requireAdminOrSuper, async (req, res) => {
+  try {
+    const orders = await dbQuery("SELECT id, customer_name, customer_email, customer_phone, total, payment_method, payment_status, status, hub_id, date FROM orders ORDER BY date DESC");
+    const escapeCsv = (val) => {
+      const s = val === null || val === undefined ? '' : String(val);
+      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const header = ['Order ID', 'Customer', 'Email', 'Phone', 'Total', 'Payment Method', 'Payment Status', 'Order Status', 'Hub', 'Date'];
+    const rows = orders.map(o => [o.id, o.customer_name, o.customer_email, o.customer_phone, o.total, o.payment_method, o.payment_status, o.status, o.hub_id || '', o.date].map(escapeCsv).join(','));
+    const csv = [header.join(','), ...rows].join('\n');
+    res.setHeader('Content-Type', 'text/csv');
+    res.setHeader('Content-Disposition', `attachment; filename="gurupadukam-orders-${new Date().toISOString().slice(0, 10)}.csv"`);
+    res.send(csv);
   } catch (err) {
     res.status(500).json({ error: 'Internal Error', message: err.message });
   }
@@ -2824,7 +3024,7 @@ app.put('/api/orders/:id/payment-status', authenticateToken, requireAdminOrSuper
   }
 });
 
-app.post('/api/orders/:id/handover', authenticateToken, requireAdminOrSuper, async (req, res) => {
+app.post('/api/orders/:id/handover', authenticateToken, requireHubOrAdmin, async (req, res) => {
   const { type } = req.body;
   if (!type) {
     return res.status(400).json({ error: 'Bad Request', message: 'Handover type parameter required (self or shiprocket).' });
@@ -2834,6 +3034,11 @@ app.post('/api/orders/:id/handover', authenticateToken, requireAdminOrSuper, asy
     const order = await dbGet("SELECT * FROM orders WHERE id = ?", [req.params.id]);
     if (!order) {
       return res.status(404).json({ error: 'Not Found', message: 'Order not found.' });
+    }
+
+    // Hub managers may only process handovers for orders assigned to their own hub
+    if (req.user.role === 'hub_manager' && order.hub_id !== req.user.hub_id) {
+      return res.status(403).json({ error: 'Forbidden', message: 'This order is not assigned to your hub.' });
     }
 
     if (order.shiprocket_awb) {
@@ -3415,6 +3620,109 @@ app.delete('/api/admin/hubs/:id', authenticateToken, requireAdminOrSuper, async 
     }
     await dbRun("DELETE FROM hubs WHERE id = ?", [req.params.id]);
     res.json({ message: 'Hub deleted successfully.' });
+  } catch (err) {
+    res.status(500).json({ error: 'Internal Error', message: err.message });
+  }
+});
+
+// --- Hub Staff Management (Admin creates/manages hub_manager logins per hub) ---
+app.get('/api/admin/hubs/:id/staff', authenticateToken, requireAdminOrSuper, async (req, res) => {
+  try {
+    const staff = await dbQuery("SELECT id, name, email, phone, is_blocked, created_at FROM users WHERE role = 'hub_manager' AND hub_id = ?", [req.params.id]);
+    res.json(staff);
+  } catch (err) {
+    res.status(500).json({ error: 'Internal Error', message: err.message });
+  }
+});
+
+app.post('/api/admin/hubs/:id/staff', authenticateToken, requireAdminOrSuper, async (req, res) => {
+  const { name, email, phone, password } = req.body;
+  if (!name || !email || !password) {
+    return res.status(400).json({ error: 'Bad Request', message: 'Name, email, and password are required.' });
+  }
+  try {
+    const hub = await dbGet("SELECT * FROM hubs WHERE id = ?", [req.params.id]);
+    if (!hub) {
+      return res.status(404).json({ error: 'Not Found', message: 'Hub not found.' });
+    }
+    const existingUser = await dbGet("SELECT id FROM users WHERE email = ?", [email]);
+    if (existingUser) {
+      return res.status(409).json({ error: 'Conflict', message: 'A user with this email already exists.' });
+    }
+    const passwordHash = await bcrypt.hash(password, 10);
+    const id = 'hub_mgr_' + Math.random().toString(36).substr(2, 9);
+    await dbRun(
+      "INSERT INTO users (id, name, email, password_hash, role, phone, hub_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
+      [id, name, email, passwordHash, 'hub_manager', phone || '', req.params.id]
+    );
+    res.status(201).json({ message: 'Hub staff account created successfully.', id });
+  } catch (err) {
+    res.status(500).json({ error: 'Internal Error', message: err.message });
+  }
+});
+
+// Admin assigns a fulfilment hub to an order (drives the Hub Manager's dashboard queue)
+app.put('/api/admin/orders/:id/assign-hub', authenticateToken, requireAdminOrSuper, async (req, res) => {
+  const { hubId } = req.body;
+  try {
+    const order = await dbGet("SELECT * FROM orders WHERE id = ?", [req.params.id]);
+    if (!order) {
+      return res.status(404).json({ error: 'Not Found', message: 'Order not found.' });
+    }
+    if (hubId) {
+      const hub = await dbGet("SELECT * FROM hubs WHERE id = ?", [hubId]);
+      if (!hub) {
+        return res.status(404).json({ error: 'Not Found', message: 'Hub not found.' });
+      }
+    }
+    await dbRun("UPDATE orders SET hub_id = ? WHERE id = ?", [hubId || null, req.params.id]);
+    res.json({ message: hubId ? 'Order assigned to hub successfully.' : 'Hub assignment cleared.' });
+  } catch (err) {
+    res.status(500).json({ error: 'Internal Error', message: err.message });
+  }
+});
+
+// --- Hub Manager Dashboard: pending handovers & recent activity for the manager's own hub ---
+app.get('/api/hub/dashboard', authenticateToken, requireHubOrAdmin, async (req, res) => {
+  try {
+    // Hub managers only see their own hub; admins may pass ?hubId= to inspect any hub.
+    const hubId = req.user.role === 'hub_manager' ? req.user.hub_id : (req.query.hubId || req.user.hub_id);
+    if (!hubId) {
+      return res.status(400).json({ error: 'Bad Request', message: 'No hub is assigned to this account yet. Ask an admin to assign one.' });
+    }
+
+    const hub = await dbGet("SELECT * FROM hubs WHERE id = ?", [hubId]);
+    if (!hub) {
+      return res.status(404).json({ error: 'Not Found', message: 'Hub not found.' });
+    }
+
+    const [pendingHandover, recentHandovers, statusCounts] = await Promise.all([
+      dbQuery(
+        "SELECT id, customer_name, customer_phone, shipping_address, total, payment_status, status, date FROM orders WHERE hub_id = ? AND (shiprocket_awb IS NULL OR shiprocket_awb = '') AND status NOT IN ('Cancelled') ORDER BY date ASC",
+        [hubId]
+      ),
+      dbQuery(
+        "SELECT id, customer_name, shiprocket_shipment_id, shiprocket_awb, status, date FROM orders WHERE hub_id = ? AND shiprocket_awb IS NOT NULL AND shiprocket_awb != '' ORDER BY date DESC LIMIT 10",
+        [hubId]
+      ),
+      dbQuery("SELECT status, COUNT(*) as count FROM orders WHERE hub_id = ? GROUP BY status", [hubId])
+    ]);
+
+    res.json({ hub, pendingHandover, recentHandovers, statusCounts });
+  } catch (err) {
+    res.status(500).json({ error: 'Internal Error', message: err.message });
+  }
+});
+
+// List orders for the manager's hub (full list, with basic status filter)
+app.get('/api/hub/orders', authenticateToken, requireHubOrAdmin, async (req, res) => {
+  try {
+    const hubId = req.user.role === 'hub_manager' ? req.user.hub_id : (req.query.hubId || req.user.hub_id);
+    if (!hubId) {
+      return res.json([]);
+    }
+    const orders = await dbQuery("SELECT * FROM orders WHERE hub_id = ? ORDER BY date DESC", [hubId]);
+    res.json(orders);
   } catch (err) {
     res.status(500).json({ error: 'Internal Error', message: err.message });
   }
@@ -6291,6 +6599,61 @@ app.post('/api/parinayam/match', async (req, res) => {
 
     const masked = await getMaskedProfiles(matches, userId);
     res.json(masked);
+  } catch (err) {
+    res.status(500).json({ error: 'Internal Error', message: err.message });
+  }
+});
+
+// --- Parinayam Admin Moderation Dashboard APIs ---
+app.get('/api/admin/parinayam/profiles', authenticateToken, requireAdminOrSuper, async (req, res) => {
+  try {
+    const profiles = await dbQuery("SELECT * FROM parinayam_profiles ORDER BY created_at DESC");
+    res.json(profiles);
+  } catch (err) {
+    res.status(500).json({ error: 'Internal Error', message: err.message });
+  }
+});
+
+app.put('/api/admin/parinayam/profiles/:id/status', authenticateToken, requireAdminOrSuper, async (req, res) => {
+  const { is_active, is_closed } = req.body;
+  try {
+    const profile = await dbGet("SELECT * FROM parinayam_profiles WHERE id = ?", [req.params.id]);
+    if (!profile) {
+      return res.status(404).json({ error: 'Not Found', message: 'Profile not found.' });
+    }
+    const nextActive = is_active !== undefined ? (is_active ? 1 : 0) : profile.is_active;
+    const nextClosed = is_closed !== undefined ? (is_closed ? 1 : 0) : profile.is_closed;
+    await dbRun("UPDATE parinayam_profiles SET is_active = ?, is_closed = ? WHERE id = ?", [nextActive, nextClosed, req.params.id]);
+    res.json({ message: 'Profile moderation status updated.' });
+  } catch (err) {
+    res.status(500).json({ error: 'Internal Error', message: err.message });
+  }
+});
+
+app.delete('/api/admin/parinayam/profiles/:id', authenticateToken, requireAdminOrSuper, async (req, res) => {
+  try {
+    const profile = await dbGet("SELECT * FROM parinayam_profiles WHERE id = ?", [req.params.id]);
+    if (!profile) {
+      return res.status(404).json({ error: 'Not Found', message: 'Profile not found.' });
+    }
+    await dbRun("DELETE FROM parinayam_profiles WHERE id = ?", [req.params.id]);
+    await dbRun("DELETE FROM parinayam_connections WHERE from_profile_id = ? OR to_profile_id = ?", [req.params.id, req.params.id]);
+    res.json({ message: 'Profile removed successfully.' });
+  } catch (err) {
+    res.status(500).json({ error: 'Internal Error', message: err.message });
+  }
+});
+
+app.get('/api/admin/parinayam/connections', authenticateToken, requireAdminOrSuper, async (req, res) => {
+  try {
+    const connections = await dbQuery(
+      `SELECT c.*, fp.name as from_name, fp.gender as from_gender, tp.name as to_name, tp.gender as to_gender
+       FROM parinayam_connections c
+       LEFT JOIN parinayam_profiles fp ON fp.id = c.from_profile_id
+       LEFT JOIN parinayam_profiles tp ON tp.id = c.to_profile_id
+       ORDER BY c.created_at DESC`
+    );
+    res.json(connections);
   } catch (err) {
     res.status(500).json({ error: 'Internal Error', message: err.message });
   }

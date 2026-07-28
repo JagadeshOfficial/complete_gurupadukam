@@ -1,0 +1,36 @@
+// Prisma MySQL Schema for Next.js Authentication Module
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum AuthProvider {
+  phone
+  google
+  hybrid
+}
+
+model User {
+  id            String       @id @default(uuid())
+  firebaseUid   String       @unique @map("firebase_uid")
+  authProvider  AuthProvider @default(phone) @map("auth_provider")
+  fullName      String?      @map("full_name")
+  email         String?      @unique
+  phoneNumber   String?      @unique @map("phone_number")
+  profileImage  String?      @map("profile_image")
+  emailVerified Boolean      @default(false) @map("email_verified")
+  phoneVerified Boolean      @default(false) @map("phone_verified")
+  createdAt     DateTime     @default(now()) @map("created_at")
+  updatedAt     DateTime     @updatedAt @map("updated_at")
+  lastLogin     DateTime     @default(now()) @map("last_login")
+
+  @@index([email])
+  @@index([phoneNumber])
+  @@index([firebaseUid])
+  @@map("users")
+}
